@@ -158,6 +158,11 @@
   .apply .check{display:flex;gap:10px;align-items:flex-start;font-weight:500}
   .apply .check input{width:18px;height:18px;margin-top:2px;flex:none}
   .apply .btn{justify-self:start;border:0;cursor:pointer}
+  [hidden]{display:none!important}
+  .sendopts{display:flex;flex-wrap:wrap;gap:10px}
+  .sendopts .btn{font-size:14px;padding:10px 14px;cursor:pointer;background:transparent}
+  .sendopts .btn-light{background:var(--sand);color:var(--ink)}
+  .btn-light{background:var(--sand);color:var(--ink)}
   .formnote{font-size:14px;color:var(--sand);min-height:1em}
   @media (max-width:600px){.apply .row2{grid-template-columns:1fr}}
 
@@ -443,6 +448,11 @@
           <label class="check"><input type="checkbox" name="ok" required> I'll keep member prices private and book for myself, family or friends only.</label>
           <button class="btn btn-coral" type="submit">Request an invite</button>
           <p class="formnote" id="applyNote" role="status"></p>
+          <div class="sendopts" id="sendOpts" hidden>
+            <a class="btn btn-light" id="optGmail" target="_blank" rel="noopener">Send with Gmail</a>
+            <a class="btn btn-ghost" id="optMail">Open email app</a>
+            <button type="button" class="btn btn-ghost" id="optCopy">Copy request</button>
+          </div>
         </form>
       </div>
     </div>
@@ -505,9 +515,14 @@
       'Name: '+d.name,'Email: '+d.email,'City/country: '+(d.city||'-'),'Referred by: '+(d.ref||'-'),
       'Hotel nights per year: '+(d.nights||'-'),'Usual hotels: '+(d.hotels||'-'),'Instagram: '+(d.ig||'-'),'',
       'Why Elitinerary:',d.why||'-','','Agreed to keep member prices private: yes'].join('\n');
-    const url='mailto:members@elitinerary.com?subject='+encodeURIComponent('Invite request: '+d.name)+'&body='+encodeURIComponent(body);
-    window.location.href=url;
-    note.textContent='Your email app should open with your request filled in. Just press send. Nothing opened? Email members@elitinerary.com.';
+    const to='members@elitinerary.com', subj='Invite request: '+d.name;
+    const q=encodeURIComponent;
+    document.getElementById('optGmail').href='https://mail.google.com/mail/?view=cm&fs=1&to='+to+'&su='+q(subj)+'&body='+q(body);
+    document.getElementById('optMail').href='mailto:'+to+'?subject='+q(subj)+'&body='+q(body);
+    const cp=document.getElementById('optCopy');
+    cp.onclick=()=>{navigator.clipboard.writeText('To: '+to+'\nSubject: '+subj+'\n\n'+body).then(()=>{cp.textContent='Copied. Paste it in an email to '+to},()=>{cp.textContent='Copy failed. Email '+to})};
+    document.getElementById('sendOpts').hidden=false;
+    note.textContent='Almost done. Choose how to send your request to members@elitinerary.com:';
   });
 }
 </script>
