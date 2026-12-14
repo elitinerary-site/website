@@ -510,6 +510,7 @@
 {
   const f=document.getElementById('applyForm'), note=document.getElementById('applyNote');
   const opts=document.getElementById('sendOpts');
+  const FORM_URL='https://script.google.com/macros/s/AKfycbxjyGRcBs4N8RIyBn3O0FyxStSJgo-M_sjYapiL1w7fhHC6nn8oStqSNYC5fIP6NaCP0A/exec';
   f.addEventListener('submit',async e=>{
     e.preventDefault();
     const d=Object.fromEntries(new FormData(f));
@@ -524,12 +525,11 @@
     const btn=f.querySelector('button[type=submit]');
     btn.disabled=true;btn.textContent='Sending…';note.textContent='';
     try{
-      const r=await fetch('https://formsubmit.co/ajax/'+to,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},
-        body:JSON.stringify({_subject:subj,_template:'box',_replyto:d.email,'Request':body,
-          Name:d.name,Email:d.email,'City/country':d.city||'-','Referred by':d.ref||'-','Hotel nights per year':d.nights||'-',
-          'Usual hotels':d.hotels||'-',Instagram:d.ig||'-','Why Elitinerary':d.why||'-','Keeps prices private':'yes'})});
+      const r=await fetch(FORM_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+        body:JSON.stringify({name:d.name,email:d.email,city:d.city||'-',ref:d.ref||'-',nights:d.nights||'-',
+          hotels:d.hotels||'-',ig:d.ig||'-',why:d.why||'-',ok:true,_honey:d._honey||''})});
       const j=await r.json().catch(()=>({}));
-      if(!r.ok||String(j.success)!=='true')throw new Error(j.message||'failed');
+      if(!r.ok||j.ok!==true)throw new Error(j.error||'failed');
       f.innerHTML='<div class="thanks"><h3>Thank you for your application.</h3><p>We review every request personally. You\'ll receive an email from members@elitinerary.com once we\'ve reviewed yours.</p></div>';
     }catch(err){
       btn.disabled=false;btn.textContent='Request an invite';
