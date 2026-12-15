@@ -255,8 +255,12 @@ async function runTool(
 ): Promise<unknown> {
   if (name === "find_hotels") {
     if (typeof input?.country_code !== "string" || input.country_code.length !== 2) throw new Error("country_code must be an ISO-2 code");
-    const where = input.city_name || input.hotel_name || input.ai_search || input.country_code;
-    emit({ type: "status", text: `Looking for hotels: ${where}` });
+    let country = input.country_code.toUpperCase();
+    try {
+      country = new Intl.DisplayNames(["en"], { type: "region" }).of(country) ?? country;
+    } catch {}
+    const detail = input.hotel_name || input.city_name || input.ai_search;
+    emit({ type: "status", text: `Looking for hotels in ${country}${detail ? `: ${detail}` : ""}` });
     const found = await cfg.lite.findHotels(input);
     for (const h of found) hotels.set(h.id, h);
     return found.map(({ address, ...h }) => h);

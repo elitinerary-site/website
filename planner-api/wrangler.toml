@@ -9,8 +9,8 @@ MODEL = "claude-opus-5-5"
 CURRENCY = "USD"
 DAILY_LIMIT = "20"
 
-# Optional: per-member daily limit. Create with `npx wrangler kv namespace create USAGE`
-# and paste the id here.
-# [[kv_namespaces]]
-# binding = "USAGE"
-# id = "..."
+# Sign-in codes and the daily limit per member.
+# Create with `npx wrangler kv namespace create KV` and paste the id it prints here.
+[[kv_namespaces]]
+binding = "KV"
+id = "PASTE_KV_ID_HERE"

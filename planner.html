@@ -57,6 +57,8 @@
   .small{font-size:13px;color:var(--muted)}
   .gate{max-width:520px;margin:-36px auto 0;position:relative}
   .gate p{color:var(--muted);margin-bottom:16px}
+  .gate .gate-title{font-size:22px;letter-spacing:-.02em;margin-bottom:6px}
+  .gate .actions{margin:14px 0 4px}
   .err{color:#B3261E;font-size:14px;margin-top:10px;min-height:1em}
 
   .progress{margin-top:24px}
@@ -112,7 +114,7 @@
     <a class="logo" href="index.html" aria-label="Elitinerary home"><img src="assets/logo-white.png" alt="Elitinerary"></a>
     <nav>
       <a class="link" href="index.html">Home</a>
-      <a class="link" href="#" id="signOut" hidden>Change member code</a>
+      <a class="link" href="#" id="signOut" hidden>Sign out</a>
       <a class="btn btn-ghost" href="https://book.elitinerary.com">Member login</a>
     </nav>
   </div>
@@ -129,11 +131,24 @@
 <main class="wrap">
 
   <form class="card gate" id="gate" hidden>
-    <label for="code">Member code</label>
-    <p class="small">The planner is for members only. Your code came with your invite. Ask Rick or Caroline if you don't have one.</p>
-    <input id="code" name="code" type="password" autocomplete="current-password" required minlength="8">
-    <div class="actions"><button class="btn btn-primary" type="submit">Open the planner</button></div>
+    <h3 class="gate-title">Members only</h3>
+    <p class="small">The planner is for accepted members of the club. Sign in with the email address you applied with, and we'll email you a 6-digit code.</p>
+    <div id="stepEmail">
+      <label for="email">Your email</label>
+      <input id="email" name="email" type="email" autocomplete="email" required>
+      <div class="actions"><button class="btn btn-primary" type="submit" id="sendCode">Email me a code</button></div>
+    </div>
+    <div id="stepCode" hidden>
+      <p class="small" id="codeSent"></p>
+      <label for="code">6-digit code</label>
+      <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}">
+      <div class="actions">
+        <button class="btn btn-primary" type="submit" id="verify">Sign in</button>
+        <button class="btn btn-line" type="button" id="otherEmail">Use another email</button>
+      </div>
+    </div>
     <p class="err" id="gateErr" role="alert"></p>
+    <p class="small">Not a member yet? <a href="index.html#invite">Request an invite</a>.</p>
   </form>
 
   <form class="card ask" id="ask" hidden>
@@ -181,19 +196,43 @@
   let last = null; // { request, plan }
   let busy = false;
 
-  const getCode = () => localStorage.getItem('elitinerary.memberCode') || '';
+  const getToken = () => localStorage.getItem('elitinerary.planner.token') || '';
   function show() {
-    const has = !!getCode();
+    const has = !!getToken();
     gate.hidden = has; ask.hidden = !has; $('signOut').hidden = !has;
-    if (!has) $('code').focus();
+    if (!has) { result.hidden = true; follow.hidden = true; }
   }
-  gate.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const v = $('code').value.trim();
-    if (v.length < 8) { $('gateErr').textContent = 'That code looks too short.'; return; }
-    localStorage.setItem('elitinerary.memberCode', v); $('gateErr').textContent = ''; show();
+  async function api(path, body) {
+    if (!API) throw new Error('The planner is not connected yet. Please try again later.');
+    const r = await fetch(API + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Something went wrong. Please try again.');
+    return j;
+  }
+  let codeStep = false;
+  function setStep(code) {
+    codeStep = code; $('stepEmail').hidden = code; $('stepCode').hidden = !code;
+    $('email').required = !code; (code ? $('code') : $('email')).focus();
+  }
+  gate.addEventListener('submit', async (e) => {
+    e.preventDefault(); $('gateErr').textContent = '';
+    const btn = codeStep ? $('verify') : $('sendCode'); btn.disabled = true;
+    try {
+      const email = $('email').value.trim();
+      if (!codeStep) {
+        await api('/auth/start', { email });
+        $('codeSent').textContent = `If ${email} belongs to a member, a code is on its way. It can take a minute; check your spam folder too.`;
+        setStep(true);
+      } else {
+        const j = await api('/auth/verify', { email, code: $('code').value.trim() });
+        localStorage.setItem('elitinerary.planner.token', j.token);
+        $('code').value = ''; setStep(false); show(); $('request').focus();
+      }
+    } catch (err) { $('gateErr').textContent = err.message; }
+    finally { btn.disabled = false; }
   });
-  $('signOut').addEventListener('click', (e) => { e.preventDefault(); localStorage.removeItem('elitinerary.memberCode'); show(); });
+  $('otherEmail').addEventListener('click', () => { $('gateErr').textContent = ''; setStep(false); });
+  $('signOut').addEventListener('click', (e) => { e.preventDefault(); localStorage.removeItem('elitinerary.planner.token'); show(); });
   document.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { $('request').value = c.textContent; $('request').focus(); }));
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -223,10 +262,10 @@
     try {
       const res = await fetch(API + '/plan', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-member-code': getCode() },
+        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + getToken() },
         body: JSON.stringify({ request: requestText, adults: Number($('adults').value), childrenAges: kids(), previous }),
       });
-      if (res.status === 401) { localStorage.removeItem('elitinerary.memberCode'); show(); $('gateErr').textContent = 'That member code was not recognised.'; return; }
+      if (res.status === 401) { localStorage.removeItem('elitinerary.planner.token'); show(); $('gateErr').textContent = 'Please sign in again.'; return; }
       if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || 'The planner is unavailable right now.'); }
       const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
       for (;;) {

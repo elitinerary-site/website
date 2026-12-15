@@ -1,29 +1,29 @@
 // Elitinerary trip planner API (Cloudflare Worker).
 //
-// POST /plan  with header X-Member-Code and JSON body:
+// Members only: POST /auth/start {email} emails a code to accepted members, POST /auth/verify {email, code}
+// returns a session token. Accepted members come from the Applications sheet (see src/auth.ts).
+//
+// POST /plan  with header "Authorization: Bearer <token>" and JSON body:
 //   { request: string, adults?: number, childrenAges?: number[], previous?: { request, plan } }
 // Streams newline-delimited JSON events back:
 //   {"type":"status","text":"..."} ... then {"type":"plan","plan":{...}} or {"type":"error","message":"..."}
 //
-// Secrets (wrangler secret put ...): ANTHROPIC_API_KEY, LITEAPI_KEY, MEMBER_CODES
+// Secrets (wrangler secret put ...): ANTHROPIC_API_KEY, LITEAPI_KEY, SESSION_SECRET, MEMBERS_URL, MEMBERS_KEY
 // Vars (wrangler.toml): ALLOWED_ORIGINS, MODEL, CURRENCY, DAILY_LIMIT
-// Optional KV binding USAGE: per-member daily request limit.
+// KV binding KV: sign-in codes and the per-member daily limit.
 
 import Anthropic from "@anthropic-ai/sdk";
 import { LiteApi } from "./liteapi.ts";
 import { runPlanner, type PlanRequest } from "./agent.ts";
+import { memberFromToken, startSignIn, verifySignIn, type AuthEnv } from "./auth.ts";
 
-export interface Env {
+export interface Env extends AuthEnv {
   ANTHROPIC_API_KEY: string;
   LITEAPI_KEY: string;
-  MEMBER_CODES: string; // "rick:long-random-code,caroline:other-code"
   ALLOWED_ORIGINS?: string; // comma-separated
   MODEL?: string;
   CURRENCY?: string;
   DAILY_LIMIT?: string;
-  USAGE?: KVNamespace;
-  // Test hooks, not set in production
-  FETCH?: typeof fetch;
 }
 
 export default {
@@ -33,11 +33,9 @@ export default {
 
     const url = new URL(request.url);
     if (url.pathname === "/health") return json({ ok: true }, 200, cors);
-    if (url.pathname !== "/plan" || request.method !== "POST") return json({ error: "Not found" }, 404, cors);
+    const routes = ["/plan", "/auth/start", "/auth/verify"];
+    if (!routes.includes(url.pathname) || request.method !== "POST") return json({ error: "Not found" }, 404, cors);
     if (!cors["Access-Control-Allow-Origin"]) return json({ error: "Origin not allowed" }, 403, cors);
-
-    const member = memberFor(request.headers.get("X-Member-Code"), env.MEMBER_CODES);
-    if (!member) return json({ error: "Unknown member code" }, 401, cors);
 
     let body: any;
     try {
@@ -45,6 +43,29 @@ export default {
     } catch {
       return json({ error: "Invalid JSON" }, 400, cors);
     }
+
+    try {
+      if (url.pathname === "/auth/start") {
+        const r = await startSignIn(env, body?.email);
+        return json(r.body, r.status, cors);
+      }
+      if (url.pathname === "/auth/verify") {
+        const r = await verifySignIn(env, body?.email, body?.code);
+        return json(r.body, r.status, cors);
+      }
+    } catch (e) {
+      console.error("sign-in failed", e);
+      return json({ error: "Sign-in is unavailable right now. Please try again in a minute." }, 503, cors);
+    }
+
+    let member: string | null;
+    try {
+      member = await memberFromToken(env, request.headers.get("Authorization"));
+    } catch (e) {
+      console.error("member check failed", e);
+      return json({ error: "Sign-in is unavailable right now. Please try again in a minute." }, 503, cors);
+    }
+    if (!member) return json({ error: "Please sign in again." }, 401, cors);
     const text = typeof body?.request === "string" ? body.request.trim() : "";
     if (text.length < 5 || text.length > 2000) return json({ error: "Describe your trip in 5 to 2000 characters" }, 400, cors);
     const adults = clampInt(body?.adults, 1, 8, 2);
@@ -56,12 +77,12 @@ export default {
         ? { request: String(body.previous.request).slice(0, 2000), plan: body.previous.plan }
         : undefined;
 
-    if (env.USAGE) {
+    {
       const limit = clampInt(env.DAILY_LIMIT, 1, 1000, 20);
-      const key = `${member}:${new Date().toISOString().slice(0, 10)}`;
-      const used = parseInt((await env.USAGE.get(key)) ?? "0", 10);
+      const key = `usage:${member}:${new Date().toISOString().slice(0, 10)}`;
+      const used = parseInt((await env.KV.get(key)) ?? "0", 10);
       if (used >= limit) return json({ error: `Daily limit of ${limit} plans reached. Try again tomorrow.` }, 429, cors);
-      await env.USAGE.put(key, String(used + 1), { expirationTtl: 60 * 60 * 48 });
+      await env.KV.put(key, String(used + 1), { expirationTtl: 60 * 60 * 48 });
     }
 
     const currency = env.CURRENCY || "USD";
@@ -102,22 +123,6 @@ export default {
   },
 };
 
-function memberFor(code: string | null, codes: string): string | null {
-  if (!code || !codes) return null;
-  for (const entry of codes.split(",")) {
-    const [name, secret] = entry.split(":").map((s) => s.trim());
-    if (name && secret && secret.length >= 8 && timingSafeEqual(secret, code.trim())) return name;
-  }
-  return null;
-}
-
-function timingSafeEqual(a: string, b: string) {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-
 function corsHeaders(request: Request, env: Env): Record<string, string> {
   const origin = request.headers.get("Origin") ?? "";
   const allowed = (env.ALLOWED_ORIGINS ?? "https://elitinerary.com,https://www.elitinerary.com")
@@ -125,7 +130,7 @@ function corsHeaders(request: Request, env: Env): Record<string, string> {
     .map((s) => s.trim());
   const h: Record<string, string> = {
     "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "content-type, x-member-code",
+    "Access-Control-Allow-Headers": "content-type, authorization",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };
