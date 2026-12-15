@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trip planner · Elitinerary</title>
+<meta name="description" content="Members-only trip planner: describe a trip and get a hotel itinerary with live member prices.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0B1F2A">
+<!-- Address of the planner API (the Cloudflare Worker in planner-api/). Fill in after deploying. -->
+<meta name="planner-api" content="">
+<link rel="icon" type="image/png" sizes="48x48" href="assets/favicon-48.png">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<style>
+  :root{
+    --ink:#0B1F2A; --teal:#0F6E6E; --teal-d:#0C5D5D; --coral:#F26B4F; --sand:#F4EDE4; --paper:#FBF8F4;
+    --muted:#4A5B63; --line:#E3DBD0;
+    --font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--font);color:var(--ink);background:var(--paper);line-height:1.6;-webkit-font-smoothing:antialiased}
+  a{color:var(--teal)}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+  header.nav{background:var(--ink)}
+  header.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:80px;gap:24px}
+  header.nav .logo img{height:36px;width:auto;display:block}
+  header.nav nav{display:flex;align-items:center;gap:24px}
+  header.nav nav a.link{color:rgba(255,255,255,.8);text-decoration:none;font-size:15px;font-weight:500}
+  header.nav nav a.link:hover{color:#fff}
+  .btn{display:inline-block;font:600 15px var(--font);text-decoration:none;border-radius:10px;padding:12px 20px;border:0;cursor:pointer;transition:transform .15s ease, background .15s ease;white-space:nowrap}
+  .btn:hover{transform:translateY(-1px)}
+  .btn:disabled{opacity:.55;cursor:default;transform:none}
+  .btn-primary{background:var(--teal);color:#fff}
+  .btn-primary:hover{background:var(--teal-d)}
+  .btn-ghost{color:#fff;border:1.5px solid rgba(244,237,228,.55);background:transparent}
+  .btn-line{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+
+  .intro{background:var(--ink);color:#fff;padding:56px 0 64px}
+  .eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:13px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--sand)}
+  .eyebrow::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--coral)}
+  .intro h1{font-size:clamp(36px,5.4vw,60px);line-height:1.04;letter-spacing:-.035em;font-weight:800;margin:18px 0 16px;max-width:16ch}
+  .intro h1 em{font-style:normal;color:var(--coral)}
+  .intro p{font-size:18px;color:rgba(255,255,255,.82);max-width:40rem}
+
+  .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:28px}
+  .ask{margin-top:-36px;position:relative}
+  label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+  textarea,input,select{width:100%;font:16px var(--font);color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff}
+  textarea{min-height:110px;resize:vertical}
+  textarea:focus,input:focus,select:focus{outline:2px solid var(--teal);outline-offset:1px;border-color:var(--teal)}
+  .row{display:flex;flex-wrap:wrap;gap:16px;align-items:end;margin-top:16px}
+  .row > div{flex:0 0 auto}
+  .row .grow{flex:1 1 200px}
+  .examples{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .chip{font:500 13px var(--font);background:var(--sand);color:var(--ink);border:0;border-radius:999px;padding:7px 12px;cursor:pointer}
+  .chip:hover{background:#ebe1d4}
+  .small{font-size:13px;color:var(--muted)}
+  .gate{max-width:520px;margin:-36px auto 0;position:relative}
+  .gate p{color:var(--muted);margin-bottom:16px}
+  .gate .gate-title{font-size:22px;letter-spacing:-.02em;margin-bottom:6px}
+  .gate .actions{margin:14px 0 4px}
+  .err{color:#B3261E;font-size:14px;margin-top:10px;min-height:1em}
+
+  .progress{margin-top:24px}
+  .progress ol{list-style:none;display:grid;gap:6px}
+  .progress li{font-size:15px;color:var(--muted);display:flex;gap:10px;align-items:baseline}
+  .progress li::before{content:"✓";color:var(--teal);font-weight:700}
+  .progress li.live::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--coral);flex:0 0 9px;animation:pulse 1s infinite alternate;transform:translateY(-1px)}
+  @keyframes pulse{to{opacity:.25}}
+
+  .result{margin:32px 0 80px}
+  .result h2{font-size:clamp(26px,3.4vw,38px);letter-spacing:-.03em;line-height:1.1;font-weight:800}
+  .result .summary{font-size:17px;color:var(--muted);margin-top:12px;max-width:46rem}
+  .result .basis{font-size:13px;color:var(--muted);margin-top:10px}
+  .route{margin-top:28px}
+  .route h3{font-size:21px;letter-spacing:-.02em;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .tag{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;background:var(--coral);color:#fff;border-radius:999px;padding:3px 10px}
+  .route .why{color:var(--muted);margin:6px 0 14px}
+  .tablewrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  th{text-align:left;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;padding:10px 12px;border-bottom:1.5px solid var(--line)}
+  td{padding:12px;border-bottom:1px solid var(--line);vertical-align:top}
+  td.num{text-align:right;white-space:nowrap}
+  td.dates{white-space:nowrap}
+  th.num{text-align:right}
+  td a.hotel{font-weight:700;color:var(--ink);text-decoration:underline;text-decoration-color:var(--coral);text-underline-offset:3px}
+  td .meta{display:block;font-size:13px;color:var(--muted)}
+  .flag{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:1px 7px;margin-top:4px}
+  .flag.nr{background:#FCE8E3;color:#9A3412}
+  .flag.rf{background:#E1F1EF;color:var(--teal-d)}
+  .flag.uv{background:#FFF4D6;color:#7A5200}
+  tr.total td{font-weight:800;border-bottom:0}
+  .transfers{margin-top:14px;padding-left:20px;color:var(--muted);font-size:15px}
+  .transfers li{margin:4px 0}
+  .extra{margin-top:28px;display:grid;gap:18px}
+  .extra h4{font-size:15px;margin-bottom:6px}
+  .extra ul{padding-left:20px;color:var(--muted);font-size:15px}
+  .followup{margin-top:32px}
+  .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+  footer{padding:40px 0;color:var(--muted);font-size:13px;border-top:1px solid var(--line)}
+  [hidden]{display:none !important}
+  @media (max-width:640px){ header.nav nav a.link{display:none} .card{padding:20px} }
+  @media print{
+    header.nav,.intro,.ask,.gate,.followup,.progress,.actions,footer{display:none !important}
+    body{background:#fff} .result{margin:0}
+    td a.hotel{text-decoration:none}
+  }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="index.html" aria-label="Elitinerary home"><img src="assets/logo-white.png" alt="Elitinerary"></a>
+    <nav>
+      <a class="link" href="index.html">Home</a>
+      <a class="link" href="#" id="signOut" hidden>Sign out</a>
+      <a class="btn btn-ghost" href="https://book.elitinerary.com">Member login</a>
+    </nav>
+  </div>
+</header>
+
+<section class="intro">
+  <div class="wrap">
+    <span class="eyebrow">Members only · Trip planner</span>
+    <h1>Tell us the trip. We'll find the <em>hotels.</em></h1>
+    <p>Describe where, when and how you like to stay. The planner sketches a route, checks live member prices for every stop, and gives you a few options with links to book each stay yourself. It only searches; nothing is booked or held.</p>
+  </div>
+</section>
+
+<main class="wrap">
+
+  <form class="card gate" id="gate" hidden>
+    <h3 class="gate-title">Members only</h3>
+    <p class="small">The planner is for accepted members of the club. Sign in with the email address you applied with, and we'll email you a 6-digit code.</p>
+    <div id="stepEmail">
+      <label for="email">Your email</label>
+      <input id="email" name="email" type="email" autocomplete="email" required>
+      <div class="actions"><button class="btn btn-primary" type="submit" id="sendCode">Email me a code</button></div>
+    </div>
+    <div id="stepCode" hidden>
+      <p class="small" id="codeSent"></p>
+      <label for="code">6-digit code</label>
+      <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}">
+      <div class="actions">
+        <button class="btn btn-primary" type="submit" id="verify">Sign in</button>
+        <button class="btn btn-line" type="button" id="otherEmail">Use another email</button>
+      </div>
+    </div>
+    <p class="err" id="gateErr" role="alert"></p>
+    <p class="small">Not a member yet? <a href="index.html#invite">Request an invite</a>.</p>
+  </form>
+
+  <form class="card ask" id="ask" hidden>
+    <label for="request">Your trip</label>
+    <textarea id="request" name="request" maxlength="2000" required placeholder="Make me a 12-day trip to Costa Rica and Nicaragua in high-end, 5-star boutique resorts, starting 29 December. Budget about $25k."></textarea>
+    <div class="examples" aria-label="Examples">
+      <button type="button" class="chip">12 days Costa Rica and Nicaragua, 5-star boutique resorts, from 29 Dec</button>
+      <button type="button" class="chip">10 nights Amalfi Coast and Puglia in June, adults-only, under €15k</button>
+      <button type="button" class="chip">A week in Japan in April: Tokyo design hotel, then a ryokan with onsen</button>
+    </div>
+    <div class="row">
+      <div><label for="adults">Adults</label>
+        <select id="adults" name="adults"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
+      <div class="grow"><label for="kids">Children's ages <span class="small">(optional, e.g. 6, 9)</span></label>
+        <input id="kids" name="kids" inputmode="numeric" placeholder=""></div>
+      <div><button class="btn btn-primary" id="go" type="submit">Plan my trip</button></div>
+    </div>
+    <p class="err" id="askErr" role="alert"></p>
+    <div class="progress" id="progress" hidden aria-live="polite"><ol id="steps"></ol></div>
+  </form>
+
+  <section class="result" id="result" hidden aria-live="polite"></section>
+
+  <form class="card followup" id="follow" hidden>
+    <label for="more">Change something</label>
+    <textarea id="more" maxlength="2000" placeholder="Give me more options for a $20–25k budget. Or: swap Arenal for the Osa jungle."></textarea>
+    <div class="actions">
+      <button class="btn btn-primary" type="submit">Update the plan</button>
+      <button class="btn btn-line" type="button" id="print">Print or save as PDF</button>
+      <button class="btn btn-line" type="button" id="restart">Start a new trip</button>
+    </div>
+    <p class="err" id="followErr" role="alert"></p>
+  </form>
+</main>
+
+<footer>
+  <div class="wrap">Prices are live from book.elitinerary.com at the time of the search and can change until you book. Flights and transfers are not included. Bookings are contracts with the hotel and our booking partner; see the <a href="disclaimer.html">disclaimer</a>.</div>
+</footer>
+
+<script>
+(() => {
+  const API = (document.querySelector('meta[name="planner-api"]').content || '').replace(/\/$/, '');
+  const $ = (id) => document.getElementById(id);
+  const gate = $('gate'), ask = $('ask'), result = $('result'), follow = $('follow');
+  let last = null; // { request, plan }
+  let busy = false;
+
+  const getToken = () => localStorage.getItem('elitinerary.planner.token') || '';
+  function show() {
+    const has = !!getToken();
+    gate.hidden = has; ask.hidden = !has; $('signOut').hidden = !has;
+    if (!has) { result.hidden = true; follow.hidden = true; }
+  }
+  async function api(path, body) {
+    if (!API) throw new Error('The planner is not connected yet. Please try again later.');
+    const r = await fetch(API + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Something went wrong. Please try again.');
+    return j;
+  }
+  let codeStep = false;
+  function setStep(code) {
+    codeStep = code; $('stepEmail').hidden = code; $('stepCode').hidden = !code;
+    $('email').required = !code; (code ? $('code') : $('email')).focus();
+  }
+  gate.addEventListener('submit', async (e) => {
+    e.preventDefault(); $('gateErr').textContent = '';
+    const btn = codeStep ? $('verify') : $('sendCode'); btn.disabled = true;
+    try {
+      const email = $('email').value.trim();
+      if (!codeStep) {
+        await api('/auth/start', { email });
+        $('codeSent').textContent = `If ${email} belongs to a member, a code is on its way. It can take a minute; check your spam folder too.`;
+        setStep(true);
+      } else {
+        const j = await api('/auth/verify', { email, code: $('code').value.trim() });
+        localStorage.setItem('elitinerary.planner.token', j.token);
+        $('code').value = ''; setStep(false); show(); $('request').focus();
+      }
+    } catch (err) { $('gateErr').textContent = err.message; }
+    finally { btn.disabled = false; }
+  });
+  $('otherEmail').addEventListener('click', () => { $('gateErr').textContent = ''; setStep(false); });
+  $('signOut').addEventListener('click', (e) => { e.preventDefault(); localStorage.removeItem('elitinerary.planner.token'); show(); });
+  document.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { $('request').value = c.textContent; $('request').focus(); }));
+
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const money = (n, cur) => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur || 'USD', maximumFractionDigits: 0 }).format(n || 0);
+  const day = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const safeLink = (u) => (typeof u === 'string' && u.startsWith('https://book.elitinerary.com/')) ? u : null;
+
+  function kids() {
+    return $('kids').value.split(/[^0-9]+/).filter(Boolean).map(Number).filter((n) => n >= 0 && n < 18).slice(0, 6);
+  }
+
+  function step(text) {
+    const ol = $('steps');
+    ol.querySelectorAll('li.live').forEach((li) => li.classList.remove('live'));
+    const li = document.createElement('li'); li.className = 'live'; li.textContent = text; ol.appendChild(li);
+  }
+
+  async function plan(requestText, previous, errEl) {
+    if (busy) return;
+    if (!API) { errEl.textContent = 'The planner is not connected yet. Please try again later.'; return; }
+    busy = true; errEl.textContent = '';
+    document.querySelectorAll('#ask button, #follow button').forEach((b) => (b.disabled = true));
+    $('steps').innerHTML = ''; $('progress').hidden = false;
+    $('go').textContent = 'Planning… this takes 1 to 3 minutes';
+    if (previous) ask.scrollIntoView({ behavior: 'smooth' });
+    let got = null;
+    try {
+      const res = await fetch(API + '/plan', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + getToken() },
+        body: JSON.stringify({ request: requestText, adults: Number($('adults').value), childrenAges: kids(), previous }),
+      });
+      if (res.status === 401) { localStorage.removeItem('elitinerary.planner.token'); show(); $('gateErr').textContent = 'Please sign in again.'; return; }
+      if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || 'The planner is unavailable right now.'); }
+      const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+          if (!line) continue;
+          const ev = JSON.parse(line);
+          if (ev.type === 'status') step(ev.text);
+          else if (ev.type === 'plan') got = ev.plan;
+          else if (ev.type === 'error') throw new Error(ev.message);
+        }
+      }
+      if (!got) throw new Error('The planner stopped before finishing. Please try again.');
+      last = { request: previous ? previous.request + '\n\nThen: ' + requestText : requestText, plan: got };
+      render(got);
+      $('progress').hidden = true;
+      follow.hidden = false; $('more').value = '';
+      result.scrollIntoView({ behavior: 'smooth' });
+    } catch (e) {
+      errEl.textContent = e.message || String(e);
+    } finally {
+      busy = false; $('go').textContent = 'Plan my trip';
+      document.querySelectorAll('#ask button, #follow button').forEach((b) => (b.disabled = false));
+      $('steps').querySelectorAll('li.live').forEach((li) => li.classList.remove('live'));
+    }
+  }
+
+  function render(p) {
+    const cur = p.currency || 'USD';
+    const party = `${p.adults} adult${p.adults === 1 ? '' : 's'}` + (p.childrenAges && p.childrenAges.length ? `, ${p.childrenAges.length} child${p.childrenAges.length === 1 ? '' : 'ren'}` : '');
+    const checked = new Date(p.checkedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    let h = `<h2>${esc(p.title)}</h2><p class="summary">${esc(p.summary)}</p>
+      <p class="basis">Prices: ${esc(party)}, 1 room, ${esc(cur)}, total per stay. Checked live ${esc(checked)}. Nothing is booked or held.</p>`;
+    for (const r of p.routes || []) {
+      h += `<div class="route card"><h3>${esc(r.name)} ${r.recommended ? '<span class="tag">Recommended</span>' : ''}</h3>`;
+      const ends = [r.arrive && 'Fly into ' + r.arrive, r.depart && 'home from ' + r.depart].filter(Boolean).join(', ');
+      if (r.why || ends) h += `<p class="why">${esc([r.why, ends].filter(Boolean).join(' '))}</p>`;
+      h += `<div class="tablewrap"><table><thead><tr><th>Dates</th><th>Nights</th><th>Stay</th><th>Room &amp; board</th><th class="num">Live price</th></tr></thead><tbody>`;
+      for (const s of r.stays) {
+        const link = safeLink(s.link);
+        const name = link ? `<a class="hotel" href="${esc(link)}" target="_blank" rel="noopener">${esc(s.hotelName)}</a>` : `<b>${esc(s.hotelName)}</b>`;
+        const meta = [s.location, s.stars ? s.stars + '★' : '', s.rating ? 'rated ' + s.rating : ''].filter(Boolean).join(' · ');
+        const flags = (s.refundable ? '<span class="flag rf">Refundable</span>' : '<span class="flag nr">Non-refundable</span>') +
+          (s.verified ? '' : ' <span class="flag uv">Price not confirmed, check on the portal</span>');
+        h += `<tr><td class="dates">${esc(day(s.checkin))} – ${esc(day(s.checkout))}</td><td>${esc(s.nights ?? '')}</td>
+          <td>${name}<span class="meta">${esc(meta)}</span>${s.note ? `<span class="meta">${esc(s.note)}</span>` : ''}</td>
+          <td>${esc(s.room)}${s.board ? `<span class="meta">${esc(s.board)}</span>` : ''}</td>
+          <td class="num">${money(s.price, cur)}${s.payAtHotel ? `<span class="meta">+ ${money(s.payAtHotel, cur)} at hotel</span>` : ''}<br>${flags}</td></tr>`;
+      }
+      h += `<tr class="total"><td></td><td>${esc(r.nights)}</td><td></td><td>Total incl. paid at hotel</td><td class="num">≈ ${money(r.total, cur)}</td></tr></tbody></table></div>`;
+      if (r.transfers && r.transfers.length) h += `<ul class="transfers">${r.transfers.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`;
+      h += `</div>`;
+    }
+    const extra = [];
+    if (p.soldOut && p.soldOut.length) extra.push(`<div><h4>Checked and full on these dates</h4><ul>${p.soldOut.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>`);
+    const notes = (p.notes || []).concat(['Book each hotel yourself on book.elitinerary.com: the hotel names link straight to the room list for those dates. The planner only searched.']);
+    extra.push(`<div><h4>Before you book</h4><ul>${notes.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>`);
+    h += `<div class="extra">${extra.join('')}</div>`;
+    result.innerHTML = h; result.hidden = false;
+  }
+
+  ask.addEventListener('submit', (e) => { e.preventDefault(); plan($('request').value.trim(), null, $('askErr')); });
+  follow.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const t = $('more').value.trim();
+    if (!t) { $('followErr').textContent = 'Tell the planner what to change.'; return; }
+    plan(t, last, $('followErr'));
+  });
+  $('print').addEventListener('click', () => window.print());
+  $('restart').addEventListener('click', () => { last = null; result.hidden = true; follow.hidden = true; $('request').value = ''; window.scrollTo({ top: 0, behavior: 'smooth' }); $('request').focus(); });
+
+  show();
+})();
+</script>
+</body>
+</html>
