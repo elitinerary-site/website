@@ -1,0 +1,16 @@
+name = "elitinerary-planner"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+ALLOWED_ORIGINS = "https://elitinerary.com,https://www.elitinerary.com"
+MODEL = "claude-opus-5-5"
+CURRENCY = "USD"
+DAILY_LIMIT = "20"
+
+# Optional: per-member daily limit. Create with `npx wrangler kv namespace create USAGE`
+# and paste the id here.
+# [[kv_namespaces]]
+# binding = "USAGE"
+# id = "..."
