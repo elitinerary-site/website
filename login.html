@@ -167,6 +167,12 @@
   // Where to land on the booking site (only its own pages).
   const to = (params.get('to') || '').startsWith('https://book.elitinerary.com/') ? params.get('to') : 'https://book.elitinerary.com/';
   const ssoError = params.get('error');
+  // Members-only pages on this site that send people here first (only these, never another site).
+  const next = ['planner.html'].includes(params.get('next')) ? params.get('next') : '';
+  if (next) {
+    document.querySelector('.intro p').textContent = 'The trip planner is for members. Sign in with the email address you applied with, and we\'ll email you a 6-digit code.';
+    $('going').lastChild.textContent = 'Opening the trip planner…';
+  }
 
   async function api(path, body, token) {
     if (!API) throw new Error('Member login is not connected yet. Please try again later.');
@@ -185,6 +191,7 @@
     const token = localStorage.getItem(KEY);
     if (!token) return false;
     busy(true); $('signOut').hidden = false;
+    if (next) { location.replace(next); return true; }
     try {
       const j = await api('/portal', { to }, token);
       location.replace(j.url);

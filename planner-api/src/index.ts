@@ -125,7 +125,7 @@ export default {
       try {
         return json({ url: await portalLoginUrl(env, member, body?.to) }, 200, cors);
       } catch (e) {
-        console.error("portal login failed", e);
+        console.error("portal login failed:", String((e as Error)?.message ?? e));
         return json({ error: "The booking site sign-in is unavailable right now. Please try again in a minute." }, 503, cors);
       }
     }
