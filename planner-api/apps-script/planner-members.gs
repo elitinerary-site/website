@@ -40,6 +40,12 @@ function doPost(e) {
       to: email,
       subject: 'Your Elitinerary sign-in code: ' + code,
       name: 'Elitinerary',
+      replyTo: 'members@elitinerary.com',
+      htmlBody: '<p>Hi,</p><p>Your code to sign in to the Elitinerary trip planner is:</p>' +
+        '<p style="font-size:24px;font-weight:bold;letter-spacing:4px">' + code + '</p>' +
+        '<p>It works for 10 minutes. If you didn\'t ask for it, you can ignore this email.</p>' +
+        '<p>Rick &amp; Caroline<br>Elitinerary is a private, non-profit initiative for friends and family. ' +
+        '<a href="https://elitinerary.com/disclaimer.html">Disclaimer</a></p>',
       body: 'Hi,\n\nYour code to sign in to the Elitinerary trip planner is:\n\n    ' + code + '\n\n' +
         'It works for 10 minutes. If you didn\'t ask for it, you can ignore this email.\n\n' +
         'Rick & Caroline\n--\nElitinerary is a private, non-profit initiative for friends and family. ' +
