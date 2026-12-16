@@ -3,6 +3,7 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.ts";
 import { _resetMemberCache } from "../src/auth.ts";
+import { webhookToken } from "../src/bounces.ts";
 import { makeEnv, msg, script, readEvents, newCalls } from "./fixtures.ts";
 
 const ORIGIN = "https://elitinerary.com";
@@ -227,4 +228,52 @@ test("sign-in codes go through Brevo when a key is set, and fall back to the scr
   assert.ok(await signIn(env2, calls2, "sophie@example.com"));
   assert.equal(calls2.brevo.length, 1);
   assert.ok(calls2.members.some((m: any) => m.action === "sendCode"));
+});
+
+test("Brevo bounce events flag the address in the sheet and stop codes to it", async () => {
+  const calls = newCalls();
+  const env = makeEnv(script, calls, ["sophie@example.com", "rick@example.com"]);
+  const token = await webhookToken(env);
+  assert.equal(token.length, 32);
+  const hook = (t: string, body: unknown) =>
+    worker.fetch(
+      new Request(`https://planner.example/brevo/events?token=${t}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+      env,
+    );
+
+  // Wrong token: refused, nothing marked.
+  assert.equal((await hook("nope", { event: "hard_bounce", email: "sophie@example.com" })).status, 401);
+  assert.ok(!calls.members.some((m: any) => m.action === "bounce"));
+
+  // Opens and deliveries are ignored; a hard bounce is passed to the sheet.
+  const ok = await hook(token, [
+    { event: "delivered", email: "rick@example.com" },
+    { event: "hard_bounce", email: "Sophie@Example.com ", reason: "550 no such user" },
+  ]);
+  assert.equal(ok.status, 200);
+  assert.equal((await ok.json()).flagged, 1);
+  const marks = calls.members.filter((m: any) => m.action === "bounce");
+  assert.deepEqual(
+    marks.map((m: any) => [m.email, m.event]),
+    [["sophie@example.com", "hard_bounce"]],
+  );
+
+  // Sophie is off the list now, so no new code goes out; Rick still gets one.
+  const before = calls.codes.length;
+  await worker.fetch(post("/auth/start", { email: "sophie@example.com" }), env);
+  assert.equal(calls.codes.length, before);
+  assert.ok(await signIn(env, calls, "rick@example.com"));
+
+  // If the sheet can't be reached, a flag in KV stops codes anyway.
+  calls.failBounce = true;
+  assert.equal((await hook(token, { event: "invalid_email", email: "rick@example.com" })).status, 200);
+  await env.KV.delete("sent:rick@example.com"); // past the one-code-a-minute limit
+  const n = calls.codes.length;
+  await worker.fetch(post("/auth/start", { email: "rick@example.com" }), env);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(calls.codes.length, n);
 });
