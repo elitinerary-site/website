@@ -9,6 +9,10 @@
 #   MEMBERS_URL            /exec URL of the members Apps Script (planner-api/apps-script)
 #   MEMBERS_KEY            the same long random string as the Apps Script property PLANNER_KEY
 #   SESSION_SECRET         optional, any long random string
+#   GOOGLE_CLIENT_ID       optional, with GOOGLE_CLIENT_SECRET: "Continue with Google" on the member login
+#   GOOGLE_CLIENT_SECRET
+#   MS_CLIENT_ID           optional, with MS_CLIENT_SECRET: "Continue with Microsoft" on the member login
+#   MS_CLIENT_SECRET
 #   SERPAPI_KEY            optional, serpapi.com key: Booking.com and hotel-website prices in the savings calculator
 name: Trip planner API
 
@@ -58,6 +62,10 @@ jobs:
       MEMBERS_URL: ${{ secrets.MEMBERS_URL }}
       MEMBERS_KEY: ${{ secrets.MEMBERS_KEY }}
       SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      MS_CLIENT_ID: ${{ secrets.MS_CLIENT_ID }}
+      MS_CLIENT_SECRET: ${{ secrets.MS_CLIENT_SECRET }}
       SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
     steps:
       - uses: actions/checkout@v4
@@ -106,7 +114,7 @@ jobs:
         if: steps.check.outputs.ready == 'true'
         run: |
           node -e '
-            const keys=["ANTHROPIC_API_KEY","LITEAPI_KEY","MEMBERS_URL","MEMBERS_KEY","SESSION_SECRET","SERPAPI_KEY"];
+            const keys=["ANTHROPIC_API_KEY","LITEAPI_KEY","MEMBERS_URL","MEMBERS_KEY","SESSION_SECRET","GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","MS_CLIENT_ID","MS_CLIENT_SECRET","SERPAPI_KEY"];
             const out={}; for (const k of keys) if (process.env[k]) out[k]=process.env[k];
             require("fs").writeFileSync(process.env.RUNNER_TEMP+"/secrets.json", JSON.stringify(out));'
           npx wrangler deploy --secrets-file "$RUNNER_TEMP/secrets.json" | tee "$RUNNER_TEMP/deploy.txt"

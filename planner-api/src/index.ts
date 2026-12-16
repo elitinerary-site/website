@@ -11,6 +11,9 @@
 // POST /compare/hotels {q} and POST /compare {...}: the live savings calculator on the home page. Open to
 // visitors (limited per day); a Bearer token adds the exact member price. See src/compare.ts.
 //
+// GET /auth/providers says which one-click sign-ins are set up; GET /oauth/{google|microsoft}/start begins one
+// (see src/oauth.ts).
+//
 // POST /portal {to?} with the same Bearer token returns {url}: a one-time link that logs the member in on
 // book.elitinerary.com (see src/portal.ts).
 //
@@ -22,10 +25,11 @@ import Anthropic from "@anthropic-ai/sdk";
 import { LiteApi } from "./liteapi.ts";
 import { runPlanner, type PlanRequest } from "./agent.ts";
 import { portalLoginUrl } from "./portal.ts";
+import { handleOAuth, providers, type OAuthEnv } from "./oauth.ts";
 import { compare, findHotels, parseInput, present, underLimit } from "./compare.ts";
 import { memberFromToken, startSignIn, verifySignIn, type AuthEnv, acceptedMembers } from "./auth.ts";
 
-export interface Env extends AuthEnv {
+export interface Env extends OAuthEnv {
   ANTHROPIC_API_KEY: string;
   LITEAPI_KEY: string;
   ALLOWED_ORIGINS?: string; // comma-separated
@@ -55,6 +59,17 @@ export default {
         return json({ ok: false, members: String((e as Error)?.message ?? e).slice(0, 120) }, 200, cors);
       }
     }
+    // Google / Microsoft sign-in: browser redirects, so no CORS check here (see src/oauth.ts).
+    if (url.pathname.startsWith("/oauth/")) {
+      try {
+        const r = await handleOAuth(request, env);
+        if (r) return r;
+      } catch (e) {
+        console.error("oauth failed:", String((e as Error)?.message ?? e));
+        return Response.redirect(`${(env.SITE_URL || "https://elitinerary.com").replace(/\/$/, "")}/login.html#error=failed`, 302);
+      }
+    }
+    if (url.pathname === "/auth/providers" && request.method === "GET") return json(providers(env), 200, cors);
     const routes = ["/plan", "/auth/start", "/auth/verify", "/portal", "/compare", "/compare/hotels"];
     if (!routes.includes(url.pathname) || request.method !== "POST") return json({ error: "Not found" }, 404, cors);
     if (!cors["Access-Control-Allow-Origin"]) return json({ error: "Origin not allowed" }, 403, cors);
