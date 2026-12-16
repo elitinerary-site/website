@@ -115,7 +115,7 @@
     <nav>
       <a class="link" href="index.html">Home</a>
       <a class="link" href="#" id="signOut" hidden>Sign out</a>
-      <a class="btn btn-ghost" href="https://book.elitinerary.com">Member login</a>
+      <a class="btn btn-ghost" href="login.html">Member login</a>
     </nav>
   </div>
 </header>
@@ -234,6 +234,21 @@
   $('otherEmail').addEventListener('click', () => { $('gateErr').textContent = ''; setStep(false); });
   $('signOut').addEventListener('click', (e) => { e.preventDefault(); localStorage.removeItem('elitinerary.planner.token'); show(); });
   document.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { $('request').value = c.textContent; $('request').focus(); }));
+
+  // Hotel links go through member login, so the booking site opens already signed in.
+  result.addEventListener('click', async (e) => {
+    const a = e.target.closest('a.hotel');
+    const token = getToken();
+    if (!a || !token || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    const w = window.open('about:blank', '_blank');
+    try {
+      const r = await fetch(API + '/portal', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ to: a.href }) });
+      const j = await r.json().catch(() => ({}));
+      const dest = r.ok && j.url ? j.url : a.href;
+      if (w) w.location = dest; else location.href = dest;
+    } catch { if (w) w.location = a.href; else location.href = a.href; }
+  });
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const money = (n, cur) => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur || 'USD', maximumFractionDigits: 0 }).format(n || 0);

@@ -8,6 +8,9 @@
 // Streams newline-delimited JSON events back:
 //   {"type":"status","text":"..."} ... then {"type":"plan","plan":{...}} or {"type":"error","message":"..."}
 //
+// POST /portal {to?} with the same Bearer token returns {url}: a one-time link that logs the member in on
+// book.elitinerary.com (see src/portal.ts).
+//
 // Secrets: ANTHROPIC_API_KEY, LITEAPI_KEY, MEMBERS_URL, MEMBERS_KEY, optional SESSION_SECRET (set by the GitHub workflow)
 // Vars (wrangler.toml): ALLOWED_ORIGINS, MODEL, CURRENCY, DAILY_LIMIT
 // KV binding KV: sign-in codes and the per-member daily limit.
@@ -15,6 +18,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { LiteApi } from "./liteapi.ts";
 import { runPlanner, type PlanRequest } from "./agent.ts";
+import { portalLoginUrl } from "./portal.ts";
 import { memberFromToken, startSignIn, verifySignIn, type AuthEnv, acceptedMembers } from "./auth.ts";
 
 export interface Env extends AuthEnv {
@@ -24,6 +28,7 @@ export interface Env extends AuthEnv {
   MODEL?: string;
   CURRENCY?: string;
   DAILY_LIMIT?: string;
+  PORTAL_URL?: string;
 }
 
 export default {
@@ -42,7 +47,7 @@ export default {
         return json({ ok: false, members: String((e as Error)?.message ?? e).slice(0, 120) }, 200, cors);
       }
     }
-    const routes = ["/plan", "/auth/start", "/auth/verify"];
+    const routes = ["/plan", "/auth/start", "/auth/verify", "/portal"];
     if (!routes.includes(url.pathname) || request.method !== "POST") return json({ error: "Not found" }, 404, cors);
     if (!cors["Access-Control-Allow-Origin"]) return json({ error: "Origin not allowed" }, 403, cors);
 
@@ -75,6 +80,15 @@ export default {
       return json({ error: "Sign-in is unavailable right now. Please try again in a minute." }, 503, cors);
     }
     if (!member) return json({ error: "Please sign in again." }, 401, cors);
+
+    if (url.pathname === "/portal") {
+      try {
+        return json({ url: await portalLoginUrl(env, member, body?.to) }, 200, cors);
+      } catch (e) {
+        console.error("portal login failed", e);
+        return json({ error: "The booking site sign-in is unavailable right now. Please try again in a minute." }, 503, cors);
+      }
+    }
     const text = typeof body?.request === "string" ? body.request.trim() : "";
     if (text.length < 5 || text.length > 2000) return json({ error: "Describe your trip in 5 to 2000 characters" }, 400, cors);
     const adults = clampInt(body?.adults, 1, 8, 2);
