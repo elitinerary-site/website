@@ -197,6 +197,7 @@
     header.nav .btn{padding:10px 14px;font-size:14px}
     header.nav .logo img{height:34px}
   }
+  html:not(.member) .m-in, html.member .m-out{display:none !important}
 </style><style>
   /* ---------- Travel like we do: editorial layer ---------- */
   :root{--serif:"Fraunces", Georgia, "Times New Roman", serif;--font:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--gold:#D9B88F}
@@ -395,6 +396,7 @@
   #applyForm{scroll-margin-top:90px}
   @media (prefers-reduced-motion:reduce){.st-step,.st-bg figure,.st-bg img{transition:none}}
 </style>
+<script src="assets/member-nav.js"></script>
 </head>
 <body>
 
@@ -403,12 +405,15 @@
     <a class="logo" href="#" aria-label="Elitinerary home"><img src="assets/logo-white.png" alt="Elitinerary"></a>
     <nav>
       <a class="link" href="#favourites">Our favourites</a>
-      <a class="link" href="#map">Map</a>
-      <a class="link" href="#story">Our story</a>
-      <a class="link" href="#calculator">Calculator</a>
-      <a class="link" href="#faq">FAQ</a>
+      <a class="link m-out" href="#map">Map</a>
+      <a class="link m-out" href="#story">Our story</a>
+      <a class="link m-out" href="#calculator">Calculator</a>
+      <a class="link m-out" href="#faq">FAQ</a>
       <a class="link" href="planner.html">Trip planner</a>
-      <a class="btn btn-ghost" href="login.html">Member login</a>
+      <a class="link m-in" href="#calculator">Calculator</a>
+      <a class="link m-in" href="#" data-signout>Sign out</a>
+      <a class="btn btn-ghost m-out" href="login.html">Member login</a>
+      <a class="btn btn-coral m-in" href="login.html" title="Opens the booking site, signed in">Book</a>
     </nav>
   </div>
 </header>
