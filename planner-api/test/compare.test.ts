@@ -61,8 +61,7 @@ test("visitor sees Booking.com, hotel website and the saving, but not the member
   assert.equal(serp.length, 2, "search, then the matching property");
   assert.match(serp[1], /property_token=tok_grand/);
   assert.match(serp[0], /currency=EUR/);
-  const rates = log.find((u) => u.includes("/hotels/rates"))!;
-  assert.ok(rates);
+  assert.equal(log.filter((u) => u.includes("/hotels/rates")).length, 1, "the name-narrowed search was enough");
 
   // Cached for an hour: no new supplier calls
   const before = log.length;
@@ -102,6 +101,16 @@ test("without a SerpApi key the member price still works", async () => {
   assert.equal(j.member.total, 708);
   assert.equal(j.saving, null);
   assert.ok(!log.some((u) => u.includes("serpapi")));
+});
+
+test("debug shows what each supplier returned", async () => {
+  const { env: e } = env();
+  const j = await (await worker.fetch(post("/compare", { ...AMS, checkin: IN, checkout: OUT, debug: true }), e)).json();
+  assert.ok(j.trace.some((t: string) => /^google: list of 2, picked Sofitel/.test(t)), j.trace.join("\n"));
+  assert.ok(j.trace.some((t: string) => /Booking\.com 812/.test(t)));
+  assert.ok(j.trace.some((t: string) => /^liteAPI by name: 200, 2 hotels: Hotel Estherea \| Sofitel/.test(t)));
+  const plain = await (await worker.fetch(post("/compare", { ...AMS, checkin: IN, checkout: OUT }), e)).json();
+  assert.equal(plain.trace, undefined);
 });
 
 test("input checks and the daily limit", async () => {

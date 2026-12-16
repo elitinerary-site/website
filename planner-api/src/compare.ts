@@ -111,20 +111,25 @@ export function parseInput(body: any, today = new Date()): CompareInput | string
   return { placeId, name, address, checkin, checkout, adults };
 }
 
-export async function compare(env: CompareEnv, input: CompareInput): Promise<Comparison> {
+export async function compare(env: CompareEnv, input: CompareInput, trace: string[] = []): Promise<Comparison> {
   const currency = (env.COMPARE_CURRENCY || "EUR").toUpperCase();
   const key = `cmp:${input.placeId}|${input.checkin}|${input.checkout}|${input.adults}|${currency}`;
   const cached = await env.KV.get(key);
-  if (cached) return JSON.parse(cached);
+  if (cached) {
+    trace.push("from cache");
+    return JSON.parse(cached);
+  }
 
   const nights = Math.round((Date.parse(input.checkout) - Date.parse(input.checkin)) / DAY);
   const [google, member] = await Promise.all([
-    googlePrices(env, input, currency).catch((e) => {
+    googlePrices(env, input, currency, trace).catch((e) => {
       console.error("google hotels failed", e);
+      trace.push("google failed: " + String((e as Error)?.message ?? e).slice(0, 200));
       return { booking: null, direct: null };
     }),
-    memberPrice(env, input, currency).catch((e) => {
+    memberPrice(env, input, currency, trace).catch((e) => {
       console.error("member price failed", e);
+      trace.push("member failed: " + String((e as Error)?.message ?? e).slice(0, 200));
       return null;
     }),
   ]);
@@ -139,7 +144,8 @@ export async function compare(env: CompareEnv, input: CompareInput): Promise<Com
     direct: google.direct,
     member,
   };
-  if (out.booking || out.direct || out.member) await env.KV.put(key, JSON.stringify(out), { expirationTtl: 3600 });
+  // Cache only complete lookups, so a hiccup at one supplier isn't remembered for an hour.
+  if ((out.booking || out.direct || out.member) && !trace.some((t) => t.includes("failed"))) await env.KV.put(key, JSON.stringify(out), { expirationTtl: 3600 });
   return out;
 }
 
@@ -177,8 +183,16 @@ async function serp(env: CompareEnv, params: Record<string, string>) {
   return json;
 }
 
-async function googlePrices(env: CompareEnv, input: CompareInput, currency: string): Promise<{ booking: Price | null; direct: Price | null }> {
-  if (!env.SERPAPI_KEY) return { booking: null, direct: null };
+async function googlePrices(
+  env: CompareEnv,
+  input: CompareInput,
+  currency: string,
+  trace: string[],
+): Promise<{ booking: Price | null; direct: Price | null }> {
+  if (!env.SERPAPI_KEY) {
+    trace.push("google: no SERPAPI_KEY");
+    return { booking: null, direct: null };
+  }
   const base = {
     check_in_date: input.checkin,
     check_out_date: input.checkout,
@@ -190,14 +204,25 @@ async function googlePrices(env: CompareEnv, input: CompareInput, currency: stri
   // A list instead of one property: open the best name match.
   if (!json?.prices && !json?.featured_prices && Array.isArray(json?.properties)) {
     const pick = bestMatch(input.name, json.properties, (p: any) => String(p?.name ?? ""));
+    trace.push(`google: list of ${json.properties.length}, picked ${pick?.name ?? "none"}`);
     if (!pick?.property_token) return { booking: null, direct: null };
     json = await serp(env, { ...base, q: input.name, property_token: String(pick.property_token) });
   } else if (json?.name && similarity(input.name, String(json.name)) < 0.34) {
-    return { booking: null, direct: null }; // Google picked a different hotel
+    trace.push(`google: different hotel (${json.name})`);
+    return { booking: null, direct: null };
   }
   const all: any[] = [...(json?.featured_prices ?? []), ...(json?.prices ?? [])];
-  const total = (p: any) =>
-    num(p?.total_rate?.extracted_after_taxes_fees) ?? num(p?.total_rate?.extracted_lowest) ?? num(p?.total_rate?.extracted_display_price);
+  const nights = Math.round((Date.parse(input.checkout) - Date.parse(input.checkin)) / DAY);
+  const total = (p: any) => {
+    const t = num(p?.total_rate?.extracted_after_taxes_fees) ?? num(p?.total_rate?.extracted_lowest) ?? num(p?.total_rate?.extracted_display_price);
+    if (t) return t;
+    const n = num(p?.rate_per_night?.extracted_after_taxes_fees) ?? num(p?.rate_per_night?.extracted_lowest) ?? num(p?.rate_per_night?.extracted_display_price);
+    return n ? n * nights : undefined;
+  };
+  trace.push(
+    `google: ${json?.name ?? "?"}, sources: ` +
+      (all.map((p) => `${p?.source}${p?.official ? " (official)" : ""} ${total(p) ?? "-"}`).join(" | ") || "none"),
+  );
   const cheapest = (list: any[]): Price | null => {
     let best: Price | null = null;
     for (const p of list) {
@@ -207,44 +232,68 @@ async function googlePrices(env: CompareEnv, input: CompareInput, currency: stri
     return best;
   };
   const booking = cheapest(all.filter((p) => /^booking\.com$/i.test(String(p?.source ?? "").trim())));
-  const direct = cheapest(all.filter((p) => p?.official === true));
+  // The hotel's own site: marked official by Google; failing that, the chain's own site (same brand as the hotel).
+  let direct = cheapest(all.filter((p) => p?.official === true));
+  if (!direct) {
+    const own = all.filter((p) => {
+      const src = String(p?.source ?? "");
+      return !OTA.test(src) && similarity(src, input.name) >= 0.5;
+    });
+    direct = cheapest(own);
+  }
   return { booking, direct };
 }
 
 // ---------- Elitinerary member price via liteAPI ----------
 
-async function memberPrice(env: CompareEnv, input: CompareInput, currency: string): Promise<MemberPrice | null> {
-  const body = {
+async function memberPrice(env: CompareEnv, input: CompareInput, currency: string, trace: string[]): Promise<MemberPrice | null> {
+  // First the place narrowed to the hotel's name, then the whole place with a name match.
+  let hotel = await liteHotel(env, input, currency, true, trace);
+  if (!hotel) hotel = await liteHotel(env, input, currency, false, trace);
+  if (!hotel) return null;
+  return cheapestRoom(hotel, input, currency);
+}
+
+async function liteHotel(env: CompareEnv, input: CompareInput, currency: string, byName: boolean, trace: string[]): Promise<any> {
+  const body: Record<string, unknown> = {
     placeId: input.placeId,
     checkin: input.checkin,
     checkout: input.checkout,
     occupancies: [{ adults: input.adults, children: [] }],
     currency,
     guestNationality: "NL",
+    includeHotelData: true,
     limit: 40,
     timeout: 8,
   };
+  if (byName) body.hotelName = input.name;
+  const tag = byName ? "liteAPI by name" : "liteAPI by place";
   const res = await f(env)(`${LITE}/hotels/rates`, {
     method: "POST",
     headers: { "X-API-Key": env.LITEAPI_KEY.trim(), accept: "application/json", "content-type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (res.status === 204) return null;
-  const text = await res.text();
+  const text = res.status === 204 ? "" : await res.text();
   if (!res.ok) {
-    if (/no availability/i.test(text)) return null;
+    trace.push(`${tag}: ${res.status} ${text.slice(0, 160)}`);
+    if (res.status < 500) return null;
     throw new Error(`liteAPI rates ${res.status}: ${text.slice(0, 200)}`);
   }
   const json: any = text ? JSON.parse(text) : {};
   const data: any[] = Array.isArray(json?.data) ? json.data : [];
-  if (!data.length) return null;
   const names = new Map<string, string>();
   for (const h of json?.hotels ?? []) if (h?.id) names.set(String(h.id), String(h.name ?? ""));
-  let hotel: any;
-  if (data.length === 1 && !names.size) hotel = data[0];
-  else hotel = bestMatch(input.name, data, (h: any) => names.get(String(h.hotelId)) ?? "");
-  if (!hotel) return null;
+  const nameOf = (h: any) => names.get(String(h?.hotelId)) ?? String(h?.hotel?.name ?? h?.name ?? "");
+  trace.push(`${tag}: ${res.status}, ${data.length} hotels${data.length ? ": " + data.slice(0, 6).map((h) => nameOf(h) || h?.hotelId).join(" | ") : ""}`);
+  if (!data.length) return null;
+  const match = bestMatch(input.name, data, nameOf);
+  if (match) return match;
+  // Asked by name and only one hotel came back without a name: that's the one.
+  if (byName && data.length === 1 && !nameOf(data[0])) return data[0];
+  return null;
+}
 
+function cheapestRoom(hotel: any, input: CompareInput, currency: string): MemberPrice | null {
   let best: MemberPrice | null = null;
   for (const rt of hotel?.roomTypes ?? []) {
     const rates: any[] = rt?.rates ?? [];
@@ -271,6 +320,8 @@ async function memberPrice(env: CompareEnv, input: CompareInput, currency: strin
 }
 
 // ---------- helpers ----------
+
+const OTA = /booking\.com|expedia|hotels\.com|agoda|trip\.com|priceline|orbitz|travelocity|kayak|trivago|vio|zenhotels|super\.com|hotelscombined|ebookers|lastminute|opodo|edreams|mrandmrssmith|tablet/i;
 
 const STOP = new Set(["hotel", "the", "and", "&", "by", "a", "an", "de", "la", "le", "el", "resort", "spa", "hotels", "-", "at", "of"]);
 function tokens(s: string) {
