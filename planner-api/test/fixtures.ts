@@ -165,6 +165,7 @@ export interface Calls {
   codes: { email: string; code: string }[];
   sso: any[];
   brevo: any[];
+  failBounce?: boolean; // the members script is unreachable for "bounce"
 }
 
 export function newCalls(): Calls {
@@ -191,6 +192,12 @@ export function makeEnv(scriptIn: any[], calls: Calls, members: string[] = ["sop
       if (b.action === "sendCode") {
         if (!members.includes(b.email)) return Response.json({ ok: false, error: "not a member" });
         calls.codes.push({ email: b.email, code: b.code });
+        return Response.json({ ok: true });
+      }
+      if (b.action === "bounce") {
+        if (calls.failBounce) return new Response("down", { status: 500 });
+        const i = members.indexOf(b.email);
+        if (i >= 0) members.splice(i, 1); // the sheet marks the row, so they drop off the list
         return Response.json({ ok: true });
       }
     }
