@@ -106,6 +106,10 @@
     td a.hotel{text-decoration:none}
   }
 </style>
+<script>
+  // Members only: without a session, sign in first and come back here.
+  if (!localStorage.getItem('elitinerary.planner.token')) location.replace('login.html?next=planner.html');
+</script>
 </head>
 <body>
 
@@ -199,6 +203,7 @@
   const getToken = () => localStorage.getItem('elitinerary.planner.token') || '';
   function show() {
     const has = !!getToken();
+    if (!has) { location.replace('login.html?next=planner.html'); return; }
     gate.hidden = has; ask.hidden = !has; $('signOut').hidden = !has;
     if (!has) { result.hidden = true; follow.hidden = true; }
   }
