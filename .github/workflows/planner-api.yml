@@ -138,8 +138,11 @@ jobs:
               ...init, headers: { "api-key": key, accept: "application/json", "content-type": "application/json" } });
             (async () => {
               const list = await api("/webhooks?type=transactional");
-              if (!list.ok) throw new Error("listing webhooks: " + list.status + " " + (await list.text()).slice(0, 200));
-              const hooks = (await list.json()).webhooks ?? [];
+              const listed = await list.json().catch(() => ({}));
+              // Brevo answers 400 document_not_found when the account has no webhooks yet.
+              if (!list.ok && listed.code !== "document_not_found")
+                throw new Error("listing webhooks: " + list.status + " " + JSON.stringify(listed).slice(0, 200));
+              const hooks = listed.webhooks ?? [];
               const ours = hooks.find((h) => String(h.url).includes("/brevo/events"));
               const want = { url, events, description: "Elitinerary: flag bounced member addresses" };
               const res = ours
