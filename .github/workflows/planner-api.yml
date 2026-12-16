@@ -136,13 +136,13 @@ jobs:
         if: steps.check.outputs.ready == 'true'
         working-directory: .
         run: |
-          sed -i "s#<meta name=\"planner-api\" content=\"[^\"]*\">#<meta name=\"planner-api\" content=\"$PLANNER_URL\">#" planner.html login.html index.html
-          if git diff --quiet planner.html login.html index.html; then
+          sed -i "s#<meta name=\"planner-api\" content=\"[^\"]*\">#<meta name=\"planner-api\" content=\"$PLANNER_URL\">#" planner.html login.html index.html oauth/google/index.html oauth/microsoft/index.html
+          if git diff --quiet planner.html login.html index.html oauth/google/index.html oauth/microsoft/index.html; then
             echo "planner.html and login.html already point at $PLANNER_URL"
           else
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "Point the trip planner, member login and calculator at $PLANNER_URL" planner.html login.html index.html
+            git commit -m "Point the trip planner, member login and calculator at $PLANNER_URL" planner.html login.html index.html oauth/google/index.html oauth/microsoft/index.html
             git push
           fi
           echo "### Trip planner deployed" >> "$GITHUB_STEP_SUMMARY"
