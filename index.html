@@ -323,6 +323,77 @@
     .mapcard{position:relative;left:auto!important;top:auto!important;right:auto!important;bottom:auto!important;width:100%;max-width:none;margin-top:18px;display:none}
     .mapcard.show{display:block}}
   @media (max-width:600px){.hero::after{background:linear-gradient(180deg,rgba(11,31,42,.55),rgba(11,31,42,.35) 40%,rgba(11,31,42,.85))}.home-pin text{display:none}.pin .core{r:9}.hotels{grid-template-columns:1fr}.hotel.wide{grid-column:auto;aspect-ratio:4/5}.hero h1{font-size:clamp(48px,15vw,72px)}}
+
+  /* ---------- Invite stepper ---------- */
+  .stepper{position:relative;isolation:isolate;border-radius:28px;overflow:hidden;color:#fff;display:grid;grid-template-columns:5fr 6fr;gap:40px;padding:56px;min-height:640px;background:var(--ink)}
+  .st-bg{position:absolute;inset:0;z-index:-2}
+  .st-bg figure{position:absolute;inset:0;margin:0;opacity:0;transition:opacity 1.1s ease}
+  .st-bg figure.on{opacity:1}
+  .st-bg img{width:100%;height:100%;object-fit:cover;transform:scale(1.06);transition:transform 8s ease}
+  .st-bg figure.on img{transform:scale(1)}
+  .st-bg figcaption{position:absolute;left:56px;bottom:24px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.7)}
+  .stepper::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(11,31,42,.88) 0%,rgba(11,31,42,.6) 45%,rgba(11,31,42,.35) 100%)}
+  .st-side h2{color:#fff;margin-top:16px;max-width:12ch}
+  .st-side p{color:rgba(255,255,255,.8);margin-top:14px;max-width:30rem;font-size:17px}
+  .st-side .small{font-size:14px;color:rgba(255,255,255,.6);margin-top:28px}
+  .st-prog{list-style:none;margin-top:34px;display:grid;gap:4px;max-width:260px}
+  .st-prog li{display:flex;align-items:center;gap:14px;font-weight:600;font-size:15px;color:rgba(255,255,255,.5);padding:6px 0;position:relative;transition:color .3s}
+  .st-prog li span{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1.5px solid rgba(255,255,255,.35);font-size:13px;transition:all .3s;background:rgba(11,31,42,.3)}
+  .st-prog li.on{color:#fff}
+  .st-prog li.on span{background:var(--coral);border-color:var(--coral);transform:scale(1.12)}
+  .st-prog li.done{color:rgba(255,255,255,.8);cursor:pointer}
+  .st-prog li.done span{background:#fff;border-color:#fff;color:var(--ink);font-size:0}
+  .st-prog li.done span::after{content:"✓";font-size:14px;font-weight:800}
+  .st-card.apply{align-self:center;flex:none;background:rgba(251,248,244,.97);color:var(--ink);border:0;border-radius:22px;padding:34px;gap:18px;box-shadow:0 40px 80px -30px rgba(0,0,0,.6);backdrop-filter:none;min-height:470px;display:flex;flex-direction:column;position:relative;overflow:hidden}
+  .st-bar{position:absolute;top:0;left:0;right:0;height:4px;background:var(--line)}
+  .st-bar i{display:block;height:100%;width:20%;background:var(--coral);transition:width .5s ease}
+  .st-step{border:0;display:grid;gap:16px;opacity:0;transform:translateX(18px);transition:opacity .35s ease, transform .35s ease}
+  .st-step.on{opacity:1;transform:none}
+  .st-step legend{font-family:var(--serif);font-size:30px;line-height:1.1;font-weight:500;letter-spacing:-.01em;margin-bottom:6px;padding:0}
+  .st-step legend small{display:block;font-family:var(--font);font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:10px}
+  .st-step legend span{display:block;font-family:var(--font);font-size:15px;color:var(--muted);margin-top:8px}
+  .st-card.apply label{color:var(--ink)}
+  .st-card.apply label small{color:var(--muted)}
+  .st-card.apply input,.st-card.apply textarea{background:#fff;border:1.5px solid var(--line)}
+  .st-card.apply input:focus,.st-card.apply textarea:focus{outline:0;border-color:var(--teal);box-shadow:0 0 0 3px rgba(15,110,110,.15)}
+  .ntiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .ntile,.dtile{position:relative;cursor:pointer}
+  .ntile input,.dtile input{position:absolute;opacity:0;pointer-events:none}
+  .st-card.apply .ntile{display:grid;gap:2px;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:14px 16px;transition:all .2s}
+  .ntile b{font-family:var(--serif);font-weight:500;font-size:26px;line-height:1}
+  .ntile small{font-size:13px}
+  .ntile:hover{border-color:var(--ink)}
+  .st-card.apply .ntile:has(input:checked){border-color:var(--coral);background:#FDEEE9;box-shadow:0 0 0 3px rgba(242,107,79,.18)}
+  .dtiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .st-card.apply .dtile{display:block;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--ink);color:#fff}
+  .dtile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .5s ease, filter .3s}
+  .dtile::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,31,42,0) 40%,rgba(11,31,42,.8));transition:background .3s}
+  .dtile span{position:absolute;left:10px;right:8px;bottom:8px;z-index:1;font-weight:700;font-size:13px;line-height:1.15}
+  .dtile:hover img{transform:scale(1.08)}
+  .dtile:has(input:checked){box-shadow:0 0 0 3px var(--coral)}
+  .dtile:has(input:checked)::before{content:"✓";position:absolute;top:8px;right:8px;z-index:2;width:24px;height:24px;border-radius:50%;background:var(--coral);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:800}
+  .st-card.apply .dtile.other{background:var(--sand);color:var(--ink);display:grid!important;place-items:center}
+  .dtile.other::after{content:none}
+  .dtile.other span{position:static;text-align:center;font-size:14px}
+  .dtile input:focus-visible~span{text-decoration:underline}
+  .ntile input:focus-visible~b{text-decoration:underline}
+  .st-sum{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:grid;gap:8px;position:relative;font-size:15px}
+  .st-sum div{display:grid;grid-template-columns:120px 1fr;gap:10px}
+  .st-sum b{color:var(--muted);font-weight:600}
+  .st-edit{position:absolute;top:12px;right:12px;font:600 13px var(--font);color:var(--teal);background:none;border:0;cursor:pointer}
+  .st-card.apply .check{font-size:15px}
+  .st-nav{margin-top:auto;display:flex;gap:10px;justify-content:flex-end}
+  .st-nav .btn-ghost{color:var(--ink);border-color:var(--line)}
+  .st-nav .btn-ghost:hover{background:var(--sand)}
+  .st-card .formnote{color:var(--coral);font-weight:600;min-height:0}
+  .st-card .formnote:empty{display:none}
+  .st-card .sendopts .btn-ghost{color:var(--ink);border-color:var(--line)}
+  .st-card .thanks h3{color:var(--ink);font-family:var(--serif);font-weight:500;font-size:32px}
+  .st-card .thanks p{color:var(--muted)}
+  @media (max-width:960px){.stepper{grid-template-columns:1fr;padding:36px 24px 48px}.st-prog{display:flex;max-width:none;gap:14px;flex-wrap:wrap}.st-prog li{font-size:0;gap:0}.st-prog li span{font-size:13px}.st-side .small{display:none}.st-bg figcaption{left:24px;bottom:14px}}
+  @media (max-width:600px){.dtiles{grid-template-columns:repeat(3,1fr)}.st-card.apply{padding:28px 20px;min-height:0}.st-step legend{font-size:26px}.st-sum div{grid-template-columns:1fr;gap:0}.dtile.other span{font-size:12px}}
+  #applyForm{scroll-margin-top:90px}
+  @media (prefers-reduced-motion:reduce){.st-step,.st-bg figure,.st-bg img{transition:none}}
 </style>
 </head>
 <body>
@@ -710,33 +781,57 @@
 
   <section id="invite" style="padding-top:0">
     <div class="wrap">
-      <div class="band">
-        <div class="band-copy">
+      <div class="stepper" id="stepper">
+        <div class="st-bg" id="stBg"><figure class="on"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Anantara_Kihavah_-_Aerial_Hero_Shot_2024.jpg/1920px-Anantara_Kihavah_-_Aerial_Hero_Shot_2024.jpg" alt="" loading="lazy"><figcaption>Maldives</figcaption></figure><figure><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/DL2A_Four_Seasons_Bora_Bora_20.jpg/1920px-DL2A_Four_Seasons_Bora_Bora_20.jpg" alt="" loading="lazy"><figcaption>Bora Bora</figcaption></figure><figure><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Phang_Nga_Bay%2C_Koh_Tapu%2C_Thailand.jpg/1920px-Phang_Nga_Bay%2C_Koh_Tapu%2C_Thailand.jpg" alt="" loading="lazy"><figcaption>Phang Nga Bay, Thailand</figcaption></figure><figure><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Kiyomizu-dera%2C_Kyoto%2C_November_2016_-01.jpg/1920px-Kiyomizu-dera%2C_Kyoto%2C_November_2016_-01.jpg" alt="" loading="lazy"><figcaption>Kyoto, Japan</figcaption></figure><figure><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/Sunset_at_Western_coast%2C_Ibiza.jpg/1920px-Sunset_at_Western_coast%2C_Ibiza.jpg" alt="" loading="lazy"><figcaption>Ibiza</figcaption></figure></div>
+        <div class="st-side">
           <span class="eyebrow">Membership by invitation</span>
-          <h2 style="margin-top:16px">Travel as often as we do?</h2>
-          <p>Tell us a little about how you travel. Every request is read and screened personally, and if a member referred you, mention them so we can check with them.</p>
+          <h2>Travel as often <em>as we do?</em></h2>
+          <p>Five quick steps, about two minutes. Every request is read personally by us, and if a member referred you, we'll check with them.</p>
+          <ol class="st-prog" id="stProg"><li class="on"><span>1</span>You</li><li><span>2</span>Travel</li><li><span>3</span>Places</li><li><span>4</span>Circle</li><li><span>5</span>Promise</li></ol>
           <p class="small">Prefer plain email? Write to <b>members@elitinerary.com</b>.</p>
         </div>
-        <form class="apply" id="applyForm" novalidate>
-          <div class="row2">
-            <label>Full name<input name="name" required autocomplete="name"></label>
-            <label>Email<input name="email" type="email" required autocomplete="email"></label>
-          </div>
-          <div class="row2">
-            <label>City and country<input name="city" autocomplete="address-level2"></label>
-            <label>Referred by <small>(member's name)</small><input name="ref"></label>
-          </div>
-          <div class="row2">
-            <label>Hotel nights per year
-              <select name="nights"><option value="">Choose…</option><option>Under 20</option><option>20–40</option><option>40–80</option><option>80+</option></select></label>
+        <form class="apply st-card" id="applyForm" novalidate>
+          <div class="st-bar"><i id="stBar"></i></div>
+
+          <fieldset class="st-step on" data-step="0">
+            <legend><small>Step 1 of 5</small>First, who are you?</legend>
+            <label>Full name<input name="name" required autocomplete="name" placeholder="Your name"></label>
+            <label>Email<input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>
+            <label>City and country<input name="city" autocomplete="address-level2" placeholder="e.g. Amsterdam, Netherlands"></label>
+          </fieldset>
+
+          <fieldset class="st-step" data-step="1" hidden>
+            <legend><small>Step 2 of 5</small>How many hotel nights a year?</legend>
+            <div class="ntiles"><label class="ntile"><input type="radio" name="nights" value="Under 20"><b>Under 20</b><small>A few escapes a year</small></label><label class="ntile"><input type="radio" name="nights" value="20–40"><b>20–40</b><small>Every month or so</small></label><label class="ntile"><input type="radio" name="nights" value="40–80"><b>40–80</b><small>More away than home, almost</small></label><label class="ntile"><input type="radio" name="nights" value="80+"><b>80+</b><small>Basically live in hotels</small></label></div>
+            <label>Hotels you usually stay at<input name="hotels" placeholder="e.g. Aman, Four Seasons, boutique design hotels"></label>
+          </fieldset>
+
+          <fieldset class="st-step" data-step="2" hidden>
+            <legend><small>Step 3 of 5</small>Where do you love to go?<span>Pick as many as you like. These are our favourites.</span></legend>
+            <div class="dtiles"><label class="dtile"><input type="checkbox" name="dest" value="Maldives"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Anantara_Kihavah_-_Aerial_Hero_Shot_2024.jpg/960px-Anantara_Kihavah_-_Aerial_Hero_Shot_2024.jpg" alt="" loading="lazy"><span>Maldives</span></label><label class="dtile"><input type="checkbox" name="dest" value="India"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8f/080_Bengal_tiger_in_Ranthambore_National_Park_Photo_by_Giles_Laurent.jpg/960px-080_Bengal_tiger_in_Ranthambore_National_Park_Photo_by_Giles_Laurent.jpg" alt="" loading="lazy"><span>India</span></label><label class="dtile"><input type="checkbox" name="dest" value="Ibiza"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/Sunset_at_Western_coast%2C_Ibiza.jpg/960px-Sunset_at_Western_coast%2C_Ibiza.jpg" alt="" loading="lazy"><span>Ibiza</span></label><label class="dtile"><input type="checkbox" name="dest" value="Japan"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/Izu_Fuji-san_from_Izu_Sky_Line_01.jpg/960px-Izu_Fuji-san_from_Izu_Sky_Line_01.jpg" alt="" loading="lazy"><span>Japan</span></label><label class="dtile"><input type="checkbox" name="dest" value="Bora Bora"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/DL2A_Four_Seasons_Bora_Bora_20.jpg/960px-DL2A_Four_Seasons_Bora_Bora_20.jpg" alt="" loading="lazy"><span>Bora Bora</span></label><label class="dtile"><input type="checkbox" name="dest" value="Thailand"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Phang_Nga_Bay%2C_Koh_Tapu%2C_Thailand.jpg/960px-Phang_Nga_Bay%2C_Koh_Tapu%2C_Thailand.jpg" alt="" loading="lazy"><span>Thailand</span></label><label class="dtile"><input type="checkbox" name="dest" value="Indonesia"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/Kuda_Pulau_Sumba.jpg/960px-Kuda_Pulau_Sumba.jpg" alt="" loading="lazy"><span>Indonesia</span></label><label class="dtile other"><input type="checkbox" name="dest" value="Somewhere else"><span>Somewhere<br>else</span></label></div>
+          </fieldset>
+
+          <fieldset class="st-step" data-step="3" hidden>
+            <legend><small>Step 4 of 5</small>Who's in your circle?</legend>
+            <label>Referred by <small>(member's name, if any)</small><input name="ref" placeholder="Who told you about us?"></label>
             <label>Instagram <small>(optional)</small><input name="ig" placeholder="@handle"></label>
-          </div>
-          <label>Hotels you usually stay at<input name="hotels" placeholder="e.g. Aman, Four Seasons, boutique design hotels"></label>
-          <label>Why Elitinerary?<textarea name="why" rows="3"></textarea></label>
+            <label>Why Elitinerary?<textarea name="why_text" rows="3" placeholder="A line or two about how you travel"></textarea></label>
+          </fieldset>
+
+          <fieldset class="st-step" data-step="4" hidden>
+            <legend><small>Step 5 of 5</small>One promise, and you're done.</legend>
+            <div class="st-sum" id="stSum"></div>
+            <label class="check"><input type="checkbox" name="ok" required> <span>I'll keep member prices private, book for myself, family or friends only, and accept the <a href="disclaimer.html" target="_blank">disclaimer</a>.</span></label>
+          </fieldset>
+
+          <input type="hidden" name="why">
           <input type="text" name="_honey" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
-          <label class="check"><input type="checkbox" name="ok" required> <span>I'll keep member prices private, book for myself, family or friends only, and accept the <a href="disclaimer.html" target="_blank">disclaimer</a>.</span></label>
-          <button class="btn btn-coral" type="submit">Request an invite</button>
           <p class="formnote" id="applyNote" role="status"></p>
+          <div class="st-nav">
+            <button type="button" class="btn btn-ghost" id="stBack" hidden>Back</button>
+            <button type="button" class="btn btn-coral" id="stNext">Next</button>
+            <button class="btn btn-coral" type="submit" id="stSubmit" hidden>Request an invite</button>
+          </div>
           <div class="sendopts" id="sendOpts" hidden>
             <a class="btn btn-light" id="optGmail" target="_blank" rel="noopener">Send with Gmail</a>
             <a class="btn btn-ghost" id="optMail">Open email app</a>
@@ -746,6 +841,56 @@
       </div>
     </div>
   </section>
+<script>
+{
+  const f=document.getElementById('applyForm'),$=id=>document.getElementById(id);
+  const steps=[...f.querySelectorAll('.st-step')],figs=[...document.querySelectorAll('#stBg figure')],prog=[...document.querySelectorAll('#stProg li')];
+  const note=$('applyNote');let cur=0;
+  const val=n=>(f.elements[n]&&f.elements[n].value||'').trim();
+  function sync(){
+    const dests=[...f.querySelectorAll('input[name=dest]:checked')].map(i=>i.value);
+    f.elements.why.value=[val('why_text'),dests.length?'Favourite destinations: '+dests.join(', '):''].filter(Boolean).join('\n\n');
+  }
+  function check(i){
+    if(i===0){
+      if(!val('name')){note.textContent='What should we call you?';f.elements.name.focus();return false}
+      if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(val('email'))){note.textContent='Please add a valid email, so we can send your invite.';f.elements.email.focus();return false}
+    }
+    return true;
+  }
+  function go(i){
+    if(i>cur&&!check(cur))return;
+    note.textContent='';
+    steps[cur].hidden=true;steps[cur].classList.remove('on');
+    figs[cur].classList.remove('on');
+    cur=i;
+    steps[cur].hidden=false;requestAnimationFrame(()=>steps[cur].classList.add('on'));
+    figs[cur].classList.add('on');
+    prog.forEach((li,k)=>{li.classList.toggle('on',k===cur);li.classList.toggle('done',k<cur)});
+    $('stBar').style.width=((cur+1)/steps.length*100)+'%';
+    $('stBack').hidden=cur===0;
+    const last=cur===steps.length-1;$('stNext').hidden=last;$('stSubmit').hidden=!last;
+    if(last){sync();
+      const dests=[...f.querySelectorAll('input[name=dest]:checked')].map(i=>i.value);
+      const rows=[['Name',val('name')],['Email',val('email')],['From',val('city')],['Nights a year',(f.querySelector('input[name=nights]:checked')||{}).value],['Loves',dests.join(', ')],['Referred by',val('ref')]].filter(r=>r[1]);
+      const sum=$('stSum');sum.innerHTML='';
+      rows.forEach(([k,v])=>{const d=document.createElement('div');const b=document.createElement('b');b.textContent=k;const sp=document.createElement('span');sp.textContent=v;d.append(b,sp);sum.append(d)});
+      const e=document.createElement('button');e.type='button';e.className='st-edit';e.textContent='Edit';e.onclick=()=>go(0);sum.append(e);
+    }
+    if(f.dataset.touched&&f.getBoundingClientRect().top<70)f.scrollIntoView({behavior:'smooth',block:'start'});
+    const first=steps[cur].querySelector('input:not([type=hidden]),textarea');
+    if(first&&f.dataset.touched)first.focus({preventScroll:true});
+  }
+  $('stNext').onclick=()=>{f.dataset.touched=1;go(cur+1)};
+  $('stBack').onclick=()=>go(cur-1);
+  prog.forEach((li,k)=>li.onclick=()=>{if(k<cur)go(k)});
+  f.addEventListener('change',e=>{if(e.target.name==='dest'||e.target.name==='nights')sync();if(e.target.name==='nights'&&cur===1)setTimeout(()=>f.elements.hotels.focus({preventScroll:true}),50)});
+  f.addEventListener('input',sync);
+  // Enter moves to the next step instead of sending early
+  f.addEventListener('submit',e=>{sync();if(cur<steps.length-1){e.preventDefault();e.stopImmediatePropagation();f.dataset.touched=1;go(cur+1)}});
+  // Keep the page's own invite links (hero, buttons) pointing here
+}
+</script>
 <footer>
   <div class="wrap">
     <span>© 2026 Elitinerary · Netherlands · A private, non-profit members' club</span>
