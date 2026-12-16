@@ -31,10 +31,10 @@ let cache: { at: number; emails: Set<string> } | null = null;
 
 async function callMembers(env: AuthEnv, payload: Record<string, unknown>): Promise<any> {
   const f = env.FETCH ?? fetch.bind(globalThis);
-  const res = await f(env.MEMBERS_URL, {
+  const res = await f(String(env.MEMBERS_URL ?? "").trim(), {
     method: "POST",
     headers: { "content-type": "text/plain;charset=utf-8" },
-    body: JSON.stringify({ key: env.MEMBERS_KEY, ...payload }),
+    body: JSON.stringify({ key: String(env.MEMBERS_KEY ?? "").trim(), ...payload }),
     redirect: "follow",
   });
   const json: any = await res.json().catch(() => ({}));

@@ -15,7 +15,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { LiteApi } from "./liteapi.ts";
 import { runPlanner, type PlanRequest } from "./agent.ts";
-import { memberFromToken, startSignIn, verifySignIn, type AuthEnv } from "./auth.ts";
+import { memberFromToken, startSignIn, verifySignIn, type AuthEnv, acceptedMembers } from "./auth.ts";
 
 export interface Env extends AuthEnv {
   ANTHROPIC_API_KEY: string;
@@ -32,7 +32,16 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
 
     const url = new URL(request.url);
-    if (url.pathname === "/health") return json({ ok: true }, 200, cors);
+    if (url.pathname === "/health") {
+      if (url.searchParams.get("check") !== "members") return json({ ok: true }, 200, cors);
+      // Says whether the members service answers with the configured key, never the key itself.
+      try {
+        const n = (await acceptedMembers(env, true)).size;
+        return json({ ok: true, members: "ok", count: n }, 200, cors);
+      } catch (e) {
+        return json({ ok: false, members: String((e as Error)?.message ?? e).slice(0, 120) }, 200, cors);
+      }
+    }
     const routes = ["/plan", "/auth/start", "/auth/verify"];
     if (!routes.includes(url.pathname) || request.method !== "POST") return json({ error: "Not found" }, 404, cors);
     if (!cors["Access-Control-Allow-Origin"]) return json({ error: "Origin not allowed" }, 403, cors);
