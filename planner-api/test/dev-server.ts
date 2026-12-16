@@ -1,9 +1,9 @@
 // Local server for trying planner.html without real keys: the Worker on :8787 with Claude,
 // liteAPI and the members service mocked. Sign in as sophie@example.com; the code is printed here
-// and served at GET /dev/last-code.
+// and served at GET /dev/last-code. The savings calculator knows one hotel: type "sofitel grand".
 import { createServer } from "node:http";
 import worker from "../src/index.ts";
-import { makeEnv, MemoryKV, newCalls, script } from "./fixtures.ts";
+import { compareFetch, makeEnv, MemoryKV, newCalls, script } from "./fixtures.ts";
 
 const kv = new MemoryKV();
 const calls = newCalls();
@@ -20,7 +20,8 @@ createServer(async (req, res) => {
     headers: req.headers as any,
     body: req.method === "POST" ? Buffer.concat(chunks) : undefined,
   });
-  const env = { ...makeEnv(script, calls), KV: kv, ALLOWED_ORIGINS: "http://localhost:8000" };
+  const base = makeEnv(script, calls);
+  const env = { ...base, FETCH: compareFetch(base.FETCH, []), SERPAPI_KEY: "serp-test", KV: kv, ALLOWED_ORIGINS: "http://localhost:8000" };
   const before = calls.codes.length;
   const out = await worker.fetch(request, env);
   if (calls.codes.length > before) console.log("sign-in code for", calls.codes.at(-1));

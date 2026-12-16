@@ -11,6 +11,7 @@
 #   SESSION_SECRET         optional, any long random string
 #   BREVO_API_KEY          optional, Brevo API key: sign-in codes then go out through Brevo, and the
 #                          deploy registers a Brevo webhook so bounced addresses are flagged automatically
+#   SERPAPI_KEY            optional, serpapi.com key: Booking.com and hotel-website prices in the savings calculator
 name: Trip planner API
 
 on:
@@ -60,6 +61,7 @@ jobs:
       MEMBERS_KEY: ${{ secrets.MEMBERS_KEY }}
       SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
       BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+      SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -107,7 +109,7 @@ jobs:
         if: steps.check.outputs.ready == 'true'
         run: |
           node -e '
-            const keys=["ANTHROPIC_API_KEY","LITEAPI_KEY","MEMBERS_URL","MEMBERS_KEY","SESSION_SECRET","BREVO_API_KEY"];
+            const keys=["ANTHROPIC_API_KEY","LITEAPI_KEY","MEMBERS_URL","MEMBERS_KEY","SESSION_SECRET","BREVO_API_KEY","SERPAPI_KEY"];
             const out={}; for (const k of keys) if (process.env[k]) out[k]=process.env[k];
             require("fs").writeFileSync(process.env.RUNNER_TEMP+"/secrets.json", JSON.stringify(out));'
           npx wrangler deploy --secrets-file "$RUNNER_TEMP/secrets.json" | tee "$RUNNER_TEMP/deploy.txt"
@@ -156,13 +158,13 @@ jobs:
         if: steps.check.outputs.ready == 'true'
         working-directory: .
         run: |
-          sed -i "s#<meta name=\"planner-api\" content=\"[^\"]*\">#<meta name=\"planner-api\" content=\"$PLANNER_URL\">#" planner.html login.html
-          if git diff --quiet planner.html login.html; then
+          sed -i "s#<meta name=\"planner-api\" content=\"[^\"]*\">#<meta name=\"planner-api\" content=\"$PLANNER_URL\">#" planner.html login.html index.html
+          if git diff --quiet planner.html login.html index.html; then
             echo "planner.html and login.html already point at $PLANNER_URL"
           else
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "Point the trip planner and member login at $PLANNER_URL" planner.html login.html
+            git commit -m "Point the trip planner, member login and calculator at $PLANNER_URL" planner.html login.html index.html
             git push
           fi
           echo "### Trip planner deployed" >> "$GITHUB_STEP_SUMMARY"
