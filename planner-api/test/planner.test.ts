@@ -164,3 +164,43 @@ test("refuses past check-in dates inside the tool", async () => {
   assert.match(result.content, /in the past/);
   assert.equal(calls.lite.length, 0);
 });
+
+test("member gets a one-time portal login link; signatures follow the portal's SSO and site-password rules", async () => {
+  const { createHmac } = await import("node:crypto");
+  const calls = newCalls();
+  const env = makeEnv(script, calls);
+  const token = await signIn(env, calls, "rick@example.com");
+
+  const res = await worker.fetch(
+    post("/portal", { to: "https://book.elitinerary.com/hotels/lp547d6?checkin=2026-12-29" }, { Authorization: `Bearer ${token}` }),
+    env,
+  );
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).url, "https://book.elitinerary.com/auth/magic-login?token=ONE-TIME");
+
+  const { body, key } = calls.sso[0];
+  assert.equal(key, "lite-test");
+  assert.equal(body.email, "rick@example.com");
+  assert.equal(body.firstName, "Rick");
+  const want = createHmac("sha256", "lite-test").update(`rick@example.com:${body.timestamp}:${body.externalUserId}`).digest("hex");
+  assert.equal(body.signature, want);
+  assert.ok(Math.abs(body.timestamp - Date.now() / 1000) < 5);
+
+  const dest = new URL(body.redirectUrl);
+  assert.equal(dest.origin + dest.pathname, "https://book.elitinerary.com/hotels/lp547d6");
+  assert.equal(dest.searchParams.get("checkin"), "2026-12-29");
+  const id = dest.searchParams.get("id")!;
+  assert.equal(dest.searchParams.get("sig"), createHmac("sha256", "lite-test").update(id).digest("hex"));
+
+  // Other sites are never used as the destination.
+  await worker.fetch(post("/portal", { to: "https://evil.example/x" }, { Authorization: `Bearer ${token}` }), env);
+  assert.equal(new URL(calls.sso[1].body.redirectUrl).origin, "https://book.elitinerary.com");
+});
+
+test("portal login needs a member session", async () => {
+  const calls = newCalls();
+  const env = makeEnv(script, calls);
+  const res = await worker.fetch(post("/portal", {}), env);
+  assert.equal(res.status, 401);
+  assert.equal(calls.sso.length, 0);
+});

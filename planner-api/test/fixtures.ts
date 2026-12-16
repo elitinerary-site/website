@@ -163,10 +163,11 @@ export interface Calls {
   lite: any[];
   members: any[];
   codes: { email: string; code: string }[];
+  sso: any[];
 }
 
 export function newCalls(): Calls {
-  return { anthropic: [], lite: [], members: [], codes: [] };
+  return { anthropic: [], lite: [], members: [], codes: [], sso: [] };
 }
 
 export const MEMBERS_URL = "https://script.google.com/macros/s/TEST/exec";
@@ -191,6 +192,11 @@ export function makeEnv(scriptIn: any[], calls: Calls, members: string[] = ["sop
         calls.codes.push({ email: b.email, code: b.code });
         return Response.json({ ok: true });
       }
+    }
+    if (url === "https://book.elitinerary.com/v1/guest/auth/external-auth") {
+      const b = JSON.parse(String(body));
+      calls.sso.push({ body: b, key: init?.headers?.["X-Liteapi-Key"] });
+      return Response.json({ loginUrl: "https://book.elitinerary.com/auth/magic-login?token=ONE-TIME" });
     }
     if (url.includes("api.liteapi.travel")) {
       calls.lite.push({ url, body: body ? JSON.parse(String(body)) : undefined });
