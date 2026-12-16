@@ -8,7 +8,7 @@
 
 export interface AuthEnv {
   KV: KVNamespace;
-  SESSION_SECRET: string;
+  SESSION_SECRET?: string; // optional; derived from MEMBERS_KEY when not set
   MEMBERS_URL: string; // Apps Script web app /exec URL
   MEMBERS_KEY: string; // shared secret, same as the Apps Script property PLANNER_KEY
   FETCH?: typeof fetch;
@@ -19,6 +19,10 @@ const RESEND_AFTER = 60; // seconds
 const MAX_TRIES = 5;
 const SESSION_DAYS = 30;
 const LIST_TTL_MS = 5 * 60 * 1000;
+
+function sessionSecret(env: AuthEnv) {
+  return env.SESSION_SECRET || (env.MEMBERS_KEY ? `session:${env.MEMBERS_KEY}` : "");
+}
 
 export const normEmail = (e: unknown) => String(e ?? "").trim().toLowerCase();
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -112,7 +116,9 @@ export async function verifySignIn(env: AuthEnv, rawEmail: unknown, rawCode: unk
   if (!(await acceptedMembers(env, true)).has(email)) return wrong;
   const exp = Math.floor(Date.now() / 1000) + SESSION_DAYS * 86400;
   const payload = b64url(new TextEncoder().encode(JSON.stringify({ e: email, exp })));
-  const token = `${payload}.${await hmac(env.SESSION_SECRET, payload)}`;
+  const secret = sessionSecret(env);
+  if (!secret) throw new Error("no session secret configured");
+  const token = `${payload}.${await hmac(secret, payload)}`;
   return { status: 200, body: { ok: true, token, email } };
 }
 
@@ -120,8 +126,9 @@ export async function verifySignIn(env: AuthEnv, rawEmail: unknown, rawCode: unk
 export async function memberFromToken(env: AuthEnv, authHeader: string | null): Promise<string | null> {
   const token = authHeader?.match(/^Bearer\s+(.+)$/i)?.[1] ?? "";
   const [payload, sig] = token.split(".");
-  if (!payload || !sig || !env.SESSION_SECRET) return null;
-  if (!safeEqual(sig, await hmac(env.SESSION_SECRET, payload))) return null;
+  const secret = sessionSecret(env);
+  if (!payload || !sig || !secret) return null;
+  if (!safeEqual(sig, await hmac(secret, payload))) return null;
   let data: { e?: string; exp?: number };
   try {
     data = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));

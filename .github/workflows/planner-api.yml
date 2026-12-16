@@ -1,0 +1,139 @@
+# Tests the trip planner backend on every pull request, and deploys it to Cloudflare
+# when planner-api/ changes on main (or when run by hand from the Actions tab).
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   CLOUDFLARE_API_TOKEN   Cloudflare API token, "Edit Cloudflare Workers" template
+#   CLOUDFLARE_ACCOUNT_ID  Cloudflare account id (Workers & Pages overview, right-hand side)
+#   ANTHROPIC_API_KEY      console.anthropic.com
+#   LITEAPI_KEY            liteAPI production key, dashboard.liteapi.travel
+#   MEMBERS_URL            /exec URL of the members Apps Script (planner-api/apps-script)
+#   MEMBERS_KEY            the same long random string as the Apps Script property PLANNER_KEY
+#   SESSION_SECRET         optional, any long random string
+name: Trip planner API
+
+on:
+  pull_request:
+    paths: ["planner-api/**", ".github/workflows/planner-api.yml"]
+  push:
+    branches: [main]
+    paths: ["planner-api/**", ".github/workflows/planner-api.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: planner-api-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: planner-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: planner-api/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to save the planner's address in planner.html
+    defaults:
+      run:
+        working-directory: planner-api
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      LITEAPI_KEY: ${{ secrets.LITEAPI_KEY }}
+      MEMBERS_URL: ${{ secrets.MEMBERS_URL }}
+      MEMBERS_KEY: ${{ secrets.MEMBERS_KEY }}
+      SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: planner-api/package-lock.json
+      - run: npm ci
+
+      - name: Check secrets
+        id: check
+        run: |
+          missing=""
+          for s in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID ANTHROPIC_API_KEY LITEAPI_KEY MEMBERS_URL MEMBERS_KEY; do
+            [ -n "${!s}" ] || missing="$missing $s"
+          done
+          if [ -n "$missing" ]; then
+            echo "::warning::Not deploying the trip planner yet. Missing repository secrets:$missing"
+            echo "### Trip planner not deployed" >> "$GITHUB_STEP_SUMMARY"
+            echo "Add these repository secrets, then run this workflow again:$missing" >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Find or create the KV namespace
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          find_id() { npx wrangler kv namespace list 2>/dev/null | node -e '
+            let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>{
+              const list=JSON.parse(s.slice(s.indexOf("[")));
+              const ns=list.find(n=>/elitinerary-planner-KV$/.test(n.title));
+              process.stdout.write(ns?ns.id:"");
+            });'; }
+          id=$(find_id)
+          if [ -z "$id" ]; then
+            npx wrangler kv namespace create elitinerary-planner-KV
+            id=$(find_id)
+          fi
+          [ -n "$id" ] || { echo "::error::Could not find or create the KV namespace"; exit 1; }
+          sed -i "s/PASTE_KV_ID_HERE/$id/" wrangler.toml
+          grep -q "id = \"$id\"" wrangler.toml
+
+      - name: Deploy
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          node -e '
+            const keys=["ANTHROPIC_API_KEY","LITEAPI_KEY","MEMBERS_URL","MEMBERS_KEY","SESSION_SECRET"];
+            const out={}; for (const k of keys) if (process.env[k]) out[k]=process.env[k];
+            require("fs").writeFileSync(process.env.RUNNER_TEMP+"/secrets.json", JSON.stringify(out));'
+          npx wrangler deploy --secrets-file "$RUNNER_TEMP/secrets.json" | tee "$RUNNER_TEMP/deploy.txt"
+          rm -f "$RUNNER_TEMP/secrets.json"
+          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/deploy.txt" | head -1)
+          [ -n "$url" ] || { echo "::error::No workers.dev address in the deploy output. Open Workers & Pages in the Cloudflare dashboard once to set up your workers.dev subdomain."; exit 1; }
+          echo "PLANNER_URL=$url" >> "$GITHUB_ENV"
+
+      - name: Health check
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          for i in 1 2 3 4 5 6; do
+            curl -fsS "$PLANNER_URL/health" && exit 0
+            sleep 10
+          done
+          echo "::error::$PLANNER_URL/health did not answer"; exit 1
+
+      - name: Point planner.html at the backend
+        if: steps.check.outputs.ready == 'true'
+        working-directory: .
+        run: |
+          sed -i "s#<meta name=\"planner-api\" content=\"[^\"]*\">#<meta name=\"planner-api\" content=\"$PLANNER_URL\">#" planner.html
+          if git diff --quiet planner.html; then
+            echo "planner.html already points at $PLANNER_URL"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Point the trip planner page at $PLANNER_URL" planner.html
+            git push
+          fi
+          echo "### Trip planner deployed" >> "$GITHUB_STEP_SUMMARY"
+          echo "Backend: $PLANNER_URL" >> "$GITHUB_STEP_SUMMARY"

@@ -23,40 +23,55 @@ Members sign in with the email address they applied with and a 6-digit code sent
 - People without an application row (you and Caroline) go in the script property `EXTRA_MEMBERS`.
 - Someone who isn't a member sees the same "if this email belongs to a member, a code is on its way" message, but no email is sent. Codes expire after 10 minutes and stop working after 5 wrong tries. Sessions last 30 days.
 
-## Deploy (one time, about 20 minutes)
+## Deploy (through GitHub)
 
-You need a free Cloudflare account, an Anthropic API key (console.anthropic.com) and the liteAPI **production** key from dashboard.liteapi.travel.
+The workflow `.github/workflows/planner-api.yml` runs the tests on every pull request. On every change to `planner-api/` on `main`, or when you run it by hand (Actions > Trip planner API > Run workflow), it:
 
-**1. Members script (as members@elitinerary.com)**
+1. runs the tests,
+2. finds or creates the KV namespace,
+3. deploys the Worker to Cloudflare with the secrets below,
+4. checks `/health`, and
+5. writes the Worker's address into `planner.html`, so the page connects by itself.
+
+If secrets are missing, it skips the deploy and lists the missing ones in the run summary.
+
+### One-time setup
+
+**1. Members script (as members@elitinerary.com, about 5 minutes)**
 
 1. Open the sheet "Elitinerary – Applications" > Extensions > Apps Script, and paste in `apps-script/planner-members.gs`.
-2. Project Settings > Script properties: add `PLANNER_KEY` (a long random string) and `EXTRA_MEMBERS` (your own and Caroline's email, comma-separated).
+2. Project Settings > Script properties: add `PLANNER_KEY` (a long random string, for example from a password generator) and `EXTRA_MEMBERS` (`rick@firm24.com,caroline.eckhardt@monaco.edu`).
 3. Deploy > New deployment > Web app, Execute as: Me, Who has access: Anyone. Allow the permissions it asks for (read the sheet, send email). Copy the `/exec` URL.
 
-**2. Worker**
+**2. Cloudflare (about 3 minutes)**
 
-```sh
-cd planner-api
-npm install
-npx wrangler login
-npx wrangler kv namespace create KV        # paste the id into wrangler.toml
-npx wrangler secret put ANTHROPIC_API_KEY
-npx wrangler secret put LITEAPI_KEY
-npx wrangler secret put MEMBERS_URL        # the Apps Script /exec URL
-npx wrangler secret put MEMBERS_KEY        # the same value as PLANNER_KEY
-npx wrangler secret put SESSION_SECRET     # any long random string
-npx wrangler deploy
-```
+1. In the Cloudflare dashboard, open Workers & Pages once, so your `workers.dev` subdomain exists.
+2. Copy the Account ID shown there.
+3. My Profile > API Tokens > Create Token > template "Edit Cloudflare Workers" > Create. Copy the token.
 
-**3. Page**
+**3. GitHub secrets**
 
-`wrangler deploy` prints the address, for example `https://elitinerary-planner.<you>.workers.dev`. Put it in `planner.html`:
+In the repository: Settings > Secrets and variables > Actions > New repository secret. Add:
 
-```html
-<meta name="planner-api" content="https://elitinerary-planner.<you>.workers.dev">
-```
+| Secret | Value |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | the token from step 2 |
+| `CLOUDFLARE_ACCOUNT_ID` | the Account ID from step 2 |
+| `ANTHROPIC_API_KEY` | from console.anthropic.com |
+| `LITEAPI_KEY` | liteAPI production key, dashboard.liteapi.travel |
+| `MEMBERS_URL` | the `/exec` URL from step 1 |
+| `MEMBERS_KEY` | the same value as `PLANNER_KEY` in step 1 |
+| `SESSION_SECRET` | optional, another long random string |
+
+**4. Run it**
+
+Actions > Trip planner API > Run workflow. When it's green, the planner is live at elitinerary.com/planner.html.
 
 The daily limit per member is `DAILY_LIMIT` in `wrangler.toml` (default 20 plans).
+
+### Deploying by hand instead
+
+`npx wrangler login`, then `npx wrangler kv namespace create elitinerary-planner-KV` (put the id in `wrangler.toml`), `npx wrangler secret put` for each secret above, and `npx wrangler deploy`. Put the printed address in the `planner-api` meta tag in `planner.html`.
 
 ### Costs
 
