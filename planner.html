@@ -32,6 +32,8 @@
   .btn:disabled{opacity:.55;cursor:default;transform:none}
   .btn-primary{background:var(--teal);color:#fff}
   .btn-primary:hover{background:var(--teal-d)}
+  .btn-coral{background:var(--coral);color:#fff}
+  .btn-coral:hover{background:#e25a3e}
   .btn-ghost{color:#fff;border:1.5px solid rgba(244,237,228,.55);background:transparent}
   .btn-line{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
 
@@ -105,11 +107,13 @@
     body{background:#fff} .result{margin:0}
     td a.hotel{text-decoration:none}
   }
+  html:not(.member) .m-in, html.member .m-out{display:none !important}
 </style>
 <script>
   // Members only: without a session, sign in first and come back here.
   if (!localStorage.getItem('elitinerary.planner.token')) location.replace('login.html?next=planner.html');
 </script>
+<script src="assets/member-nav.js"></script>
 </head>
 <body>
 
@@ -117,9 +121,12 @@
   <div class="wrap">
     <a class="logo" href="index.html" aria-label="Elitinerary home"><img src="assets/logo-white.png" alt="Elitinerary"></a>
     <nav>
-      <a class="link" href="index.html">Home</a>
+      <a class="link" href="index.html#favourites">Our favourites</a>
+      <a class="link" href="planner.html" aria-current="page">Trip planner</a>
+      <a class="link" href="index.html#calculator">Calculator</a>
       <a class="link" href="#" id="signOut" hidden>Sign out</a>
-      <a class="btn btn-ghost" href="login.html">Member login</a>
+      <a class="btn btn-ghost m-out" href="login.html">Member login</a>
+      <a class="btn btn-coral m-in" href="login.html" title="Opens the booking site, signed in">Book</a>
     </nav>
   </div>
 </header>

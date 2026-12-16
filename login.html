@@ -108,7 +108,9 @@
   .login{max-width:520px;margin:-40px auto 64px;position:relative}
   .spin{display:inline-block;width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--teal);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-3px;margin-right:8px}
   @keyframes sp{to{transform:rotate(360deg)}}
+  html:not(.member) .m-in, html.member .m-out{display:none !important}
 </style>
+<script src="assets/member-nav.js"></script>
 </head>
 <body>
 
@@ -116,8 +118,9 @@
   <div class="wrap">
     <a class="logo" href="index.html" aria-label="Elitinerary home"><img src="assets/logo-white.png" alt="Elitinerary"></a>
     <nav>
-      <a class="link" href="index.html">Home</a>
+      <a class="link" href="index.html#favourites">Our favourites</a>
       <a class="link" href="planner.html">Trip planner</a>
+      <a class="link" href="index.html#calculator">Calculator</a>
       <a class="link" href="#" id="signOut" hidden>Sign out</a>
     </nav>
   </div>
