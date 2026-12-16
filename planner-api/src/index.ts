@@ -11,8 +11,6 @@
 // POST /compare/hotels {q} and POST /compare {...}: the live savings calculator on the home page. Open to
 // visitors (limited per day); a Bearer token adds the exact member price. See src/compare.ts.
 //
-// POST /brevo/events?token=... is Brevo's webhook for bounces and invalid addresses (see src/bounces.ts).
-//
 // POST /portal {to?} with the same Bearer token returns {url}: a one-time link that logs the member in on
 // book.elitinerary.com (see src/portal.ts).
 //
@@ -24,7 +22,6 @@ import Anthropic from "@anthropic-ai/sdk";
 import { LiteApi } from "./liteapi.ts";
 import { runPlanner, type PlanRequest } from "./agent.ts";
 import { portalLoginUrl } from "./portal.ts";
-import { handleBrevoEvents } from "./bounces.ts";
 import { compare, findHotels, parseInput, present, underLimit } from "./compare.ts";
 import { memberFromToken, startSignIn, verifySignIn, type AuthEnv, acceptedMembers } from "./auth.ts";
 
@@ -57,13 +54,6 @@ export default {
       } catch (e) {
         return json({ ok: false, members: String((e as Error)?.message ?? e).slice(0, 120) }, 200, cors);
       }
-    }
-    if (url.pathname === "/brevo/events") {
-      // Brevo's webhook: server to server, so no Origin check; the token in the address is the check.
-      if (request.method !== "POST") return json({ error: "Not found" }, 404, {});
-      const body = await request.json().catch(() => null);
-      const r = await handleBrevoEvents(env, url.searchParams.get("token"), body);
-      return json(r.body, r.status, {});
     }
     const routes = ["/plan", "/auth/start", "/auth/verify", "/portal", "/compare", "/compare/hotels"];
     if (!routes.includes(url.pathname) || request.method !== "POST") return json({ error: "Not found" }, 404, cors);

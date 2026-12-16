@@ -164,12 +164,10 @@ export interface Calls {
   members: any[];
   codes: { email: string; code: string }[];
   sso: any[];
-  brevo: any[];
-  failBounce?: boolean; // the members script is unreachable for "bounce"
 }
 
 export function newCalls(): Calls {
-  return { anthropic: [], lite: [], members: [], codes: [], sso: [], brevo: [] };
+  return { anthropic: [], lite: [], members: [], codes: [], sso: [] };
 }
 
 export const MEMBERS_URL = "https://script.google.com/macros/s/TEST/exec";
@@ -195,19 +193,10 @@ export function makeEnv(scriptIn: any[], calls: Calls, members: string[] = ["sop
         return Response.json({ ok: true });
       }
       if (b.action === "bounce") {
-        if (calls.failBounce) return new Response("down", { status: 500 });
         const i = members.indexOf(b.email);
         if (i >= 0) members.splice(i, 1); // the sheet marks the row, so they drop off the list
         return Response.json({ ok: true });
       }
-    }
-    if (url === "https://api.brevo.com/v3/smtp/email") {
-      const b = JSON.parse(String(body));
-      calls.brevo.push({ body: b, key: init?.headers?.["api-key"] });
-      if (init?.headers?.["api-key"] !== "brevo-test") return Response.json({ code: "unauthorized" }, { status: 401 });
-      const code = /(\d{6})/.exec(b.subject)![1];
-      calls.codes.push({ email: b.to[0].email, code });
-      return Response.json({ messageId: "<1@smtp-relay.mailin.fr>" }, { status: 201 });
     }
     if (url === "https://book.elitinerary.com/v1/guest/auth/external-auth") {
       const b = JSON.parse(String(body));

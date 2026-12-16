@@ -18,11 +18,9 @@
  * Setting "Your decision" to Decline (or anything other than Invite) removes access within 5 minutes.
  *
  * Addresses that can't receive email are handled automatically:
- *  - Brevo reports hard bounces, invalid addresses, blocks and spam complaints to the Worker, which
- *    calls action "bounce" here.
  *  - scanBounces() runs every hour (run installBounceTrigger() once to set that up) and picks up
  *    bounce notices in this mailbox for codes sent from here.
- * Either way the member's latest row gets "Email status" = "Bounced ..." and they are left out of the
+ * The member's latest row gets "Email status" = "Bounced ..." and they are left out of the
  * member list, so no more codes go to that address. Clear the cell to give them access again.
  * Addresses without a row (EXTRA_MEMBERS) go into the script property BOUNCED instead.
  *
