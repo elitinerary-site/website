@@ -31,7 +31,7 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 let cache: { at: number; emails: Set<string> } | null = null;
 
-async function callMembers(env: AuthEnv, payload: Record<string, unknown>): Promise<any> {
+export async function callMembers(env: AuthEnv, payload: Record<string, unknown>): Promise<any> {
   const f = env.FETCH ?? fetch.bind(globalThis);
   const res = await f(String(env.MEMBERS_URL ?? "").trim(), {
     method: "POST",
@@ -90,6 +90,10 @@ export async function startSignIn(env: AuthEnv, rawEmail: unknown): Promise<{ st
 
   const last = await env.KV.get(`sent:${email}`);
   if (last) return generic; // one code per minute
+  if ((await env.KV.get(`bounced:${email}`)) !== null) {
+    console.log("not sending a code to a bounced address", email);
+    return generic;
+  }
 
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
   await env.KV.put(`code:${email}`, JSON.stringify({ hash: await sha256(code), tries: 0 }), { expirationTtl: CODE_TTL });

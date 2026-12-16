@@ -8,6 +8,9 @@
 <meta name="description" content="Elitinerary is Rick and Caroline's private, invite-only hotel booking club. Our favourite hotels at net rates, 0% margin, no middleman.">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0B1F2A">
+<!-- Planner API (the Cloudflare Worker in planner-api/), used by the live savings calculator; the workflow keeps it in step. -->
+<meta name="planner-api" content="https://elitinerary-planner.members-b9d.workers.dev">
+<link rel="stylesheet" href="assets/savings-calculator.css">
 <link rel="icon" type="image/png" sizes="48x48" href="assets/favicon-48.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -534,18 +537,33 @@
     <div class="wrap">
       <div class="kicker">Savings calculator</div>
       <h2>See what you'd save on your next stay.</h2>
-      <p class="sub">Look up the same room and dates on Booking.com, on the hotel's own website and in the member portal, then fill in the totals. The calculator shows the cheapest option and what you save, as you type.</p>
+      <p class="sub">Pick a hotel and your dates. We check the live price on Booking.com, on the hotel's own website and at Elitinerary, and show what you'd save. All totals include taxes and fees.</p>
       <div class="calc">
-        <form id="calcForm" onsubmit="return false">
-          <label>Booking.com price <small>total for the stay</small>
+        <form id="calcForm" onsubmit="return false" autocomplete="off">
+          <div class="live">
+            <label>Hotel
+              <div class="picker">
+                <input id="cHotel" type="text" placeholder="Start typing, e.g. Sofitel Legend The Grand Amsterdam" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cHotelList">
+                <ul id="cHotelList" role="listbox" hidden></ul>
+              </div></label>
+            <div class="row3">
+              <label>Check-in<input id="cIn" type="date"></label>
+              <label>Check-out<input id="cOut" type="date"></label>
+              <label>Guests<select id="cAdults"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+            </div>
+            <button type="button" class="btn btn-coral go" id="cGo">Compare live prices</button>
+            <p class="status" id="cStatus" aria-live="polite"></p>
+          </div>
+          <div class="divider">Prices for the whole stay</div>
+          <label>Booking.com price <small>filled in live, or type your own</small>
             <div class="field"><span>€</span><input id="cBk" type="number" inputmode="decimal" min="0" step="1" value="1160"></div></label>
           <label>Hotel website price <small>booking direct</small>
             <div class="field"><span>€</span><input id="cHt" type="number" inputmode="decimal" min="0" step="1" value="1140"></div></label>
-          <label>Elitinerary member price <small>from the portal, after login</small>
+          <label>Elitinerary member price <small>exact price after member login</small>
             <div class="field"><span>€</span><input id="cEl" type="number" inputmode="decimal" min="0" step="1" value="1044"></div></label>
           <label>Stays like this per year
             <div class="field"><span>×</span><input id="cYr" type="number" inputmode="numeric" min="0" max="365" step="1" value="12"></div></label>
-          <p class="hint">Example figures for a 2-night city stay. Replace them with your own prices.</p>
+          <p class="hint">Until you run a live check, these are example figures for a 2-night city stay.</p>
         </form>
         <div class="result" aria-live="polite">
           <div class="lbl" id="rHead">You save with Elitinerary</div>
@@ -553,6 +571,8 @@
           <div class="lbl" id="rSub"></div>
           <div class="cmp" id="rCmp"></div>
           <div class="yearly" id="rYear"></div>
+          <div class="links" id="rLinks"></div>
+          <div class="meta" id="rMeta"></div>
         </div>
       </div>
     </div>
@@ -740,38 +760,7 @@
 </footer>
 
 
-<script>
-{
-  const $=id=>document.getElementById(id);
-  const eur=n=>'€'+Math.round(n).toLocaleString('en-US').replace(/,/g,'.');
-  const num=id=>{const v=parseFloat($(id).value);return isFinite(v)&&v>0?v:0};
-  function run(){
-    const bk=num('cBk'),ht=num('cHt'),el=num('cEl'),yr=Math.max(0,Math.round(num('cYr')));
-    const opts=[['Booking.com',bk],['Hotel website',ht],['Elitinerary',el]].filter(o=>o[1]>0);
-    const max=Math.max(...opts.map(o=>o[1]),1);
-    const min=Math.min(...opts.map(o=>o[1]));
-    $('rCmp').innerHTML=opts.map(([n,v])=>'<div class="r'+(v===min?' best':'')+'"><b>'+n+'</b><div class="t"><i style="width:'+(v/max*100).toFixed(1)+'%"></i></div><div class="v">'+eur(v)+'</div></div>').join('');
-    const others=[bk,ht].filter(v=>v>0);
-    if(!el||!others.length){$('rHead').textContent='Fill in at least two prices';$('rBig').textContent='–';$('rSub').textContent='';$('rYear').textContent='';return}
-    const best=Math.min(...others), save=best-el, pct=save/best*100;
-    const big=$('rBig');
-    if(save>0){
-      $('rHead').textContent='You save with Elitinerary';
-      big.textContent=eur(save);big.classList.remove('neg');
-      $('rSub').textContent=pct.toFixed(1)+'% less than the cheapest alternative'+(bk>0&&ht>0?' ('+(bk<=ht?'Booking.com':'the hotel website')+')':'')+'.';
-      $('rYear').innerHTML=yr>0?'Book '+yr+' stays like this a year and you keep <b>'+eur(save*yr)+'</b> in your own pocket.':'';
-    }else if(save===0){
-      $('rHead').textContent='Same price';big.textContent='€0';big.classList.add('neg');
-      $('rSub').textContent='Elitinerary matches the cheapest alternative here.';$('rYear').textContent='';
-    }else{
-      $('rHead').textContent='Cheaper elsewhere this time';big.textContent=eur(-save);big.classList.add('neg');
-      $('rSub').textContent='Book this one '+(bk>0&&ht>0&&ht<bk?'directly with the hotel':'elsewhere')+'. We\'d do the same.';$('rYear').textContent='';
-    }
-  }
-  ['cBk','cHt','cEl','cYr'].forEach(id=>$(id).addEventListener('input',run));
-  run();
-}
-</script>
+<script src="assets/savings-calculator.js"></script>
 
 <script>
 {

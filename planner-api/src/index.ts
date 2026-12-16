@@ -8,6 +8,11 @@
 // Streams newline-delimited JSON events back:
 //   {"type":"status","text":"..."} ... then {"type":"plan","plan":{...}} or {"type":"error","message":"..."}
 //
+// POST /compare/hotels {q} and POST /compare {...}: the live savings calculator on the home page. Open to
+// visitors (limited per day); a Bearer token adds the exact member price. See src/compare.ts.
+//
+// POST /brevo/events?token=... is Brevo's webhook for bounces and invalid addresses (see src/bounces.ts).
+//
 // POST /portal {to?} with the same Bearer token returns {url}: a one-time link that logs the member in on
 // book.elitinerary.com (see src/portal.ts).
 //
@@ -19,6 +24,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { LiteApi } from "./liteapi.ts";
 import { runPlanner, type PlanRequest } from "./agent.ts";
 import { portalLoginUrl } from "./portal.ts";
+import { handleBrevoEvents } from "./bounces.ts";
+import { compare, findHotels, parseInput, present, underLimit } from "./compare.ts";
 import { memberFromToken, startSignIn, verifySignIn, type AuthEnv, acceptedMembers } from "./auth.ts";
 
 export interface Env extends AuthEnv {
@@ -29,6 +36,10 @@ export interface Env extends AuthEnv {
   CURRENCY?: string;
   DAILY_LIMIT?: string;
   PORTAL_URL?: string;
+  SERPAPI_KEY?: string;
+  COMPARE_CURRENCY?: string;
+  COMPARE_MEMBER_PRICE?: string;
+  COMPARE_DAILY_LIMIT?: string;
 }
 
 export default {
@@ -47,7 +58,14 @@ export default {
         return json({ ok: false, members: String((e as Error)?.message ?? e).slice(0, 120) }, 200, cors);
       }
     }
-    const routes = ["/plan", "/auth/start", "/auth/verify", "/portal"];
+    if (url.pathname === "/brevo/events") {
+      // Brevo's webhook: server to server, so no Origin check; the token in the address is the check.
+      if (request.method !== "POST") return json({ error: "Not found" }, 404, {});
+      const body = await request.json().catch(() => null);
+      const r = await handleBrevoEvents(env, url.searchParams.get("token"), body);
+      return json(r.body, r.status, {});
+    }
+    const routes = ["/plan", "/auth/start", "/auth/verify", "/portal", "/compare", "/compare/hotels"];
     if (!routes.includes(url.pathname) || request.method !== "POST") return json({ error: "Not found" }, 404, cors);
     if (!cors["Access-Control-Allow-Origin"]) return json({ error: "Origin not allowed" }, 403, cors);
 
@@ -70,6 +88,28 @@ export default {
     } catch (e) {
       console.error("sign-in failed", e);
       return json({ error: "Sign-in is unavailable right now. Please try again in a minute." }, 503, cors);
+    }
+
+    if (url.pathname === "/compare/hotels" || url.pathname === "/compare") {
+      try {
+        if (url.pathname === "/compare/hotels") {
+          const r = await findHotels(env, body?.q);
+          return json(r.body, r.status, cors);
+        }
+        const input = parseInput(body);
+        if (typeof input === "string") return json({ error: input }, 400, cors);
+        const auth = request.headers.get("Authorization");
+        const who = auth ? await memberFromToken(env, auth).catch(() => null) : null;
+        const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+        if (!(await underLimit(env, who ?? ip, !!who))) {
+          return json({ error: "You've reached today's number of price checks. Try again tomorrow." }, 429, cors);
+        }
+        const c = await compare(env, input);
+        return json(present(c, env.COMPARE_MEMBER_PRICE, !!who), 200, cors);
+      } catch (e) {
+        console.error("compare failed", e);
+        return json({ error: "Live prices are unavailable right now. Please try again in a minute." }, 503, cors);
+      }
     }
 
     let member: string | null;

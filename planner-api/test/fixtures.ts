@@ -165,6 +165,7 @@ export interface Calls {
   codes: { email: string; code: string }[];
   sso: any[];
   brevo: any[];
+  failBounce?: boolean; // the members script is unreachable for "bounce"
 }
 
 export function newCalls(): Calls {
@@ -191,6 +192,12 @@ export function makeEnv(scriptIn: any[], calls: Calls, members: string[] = ["sop
       if (b.action === "sendCode") {
         if (!members.includes(b.email)) return Response.json({ ok: false, error: "not a member" });
         calls.codes.push({ email: b.email, code: b.code });
+        return Response.json({ ok: true });
+      }
+      if (b.action === "bounce") {
+        if (calls.failBounce) return new Response("down", { status: 500 });
+        const i = members.indexOf(b.email);
+        if (i >= 0) members.splice(i, 1); // the sheet marks the row, so they drop off the list
         return Response.json({ ok: true });
       }
     }
@@ -239,4 +246,72 @@ export async function readEvents(res: Response) {
 
 export function mockEnv() {
   return makeEnv(script, newCalls());
+}
+
+// Savings calculator suppliers: liteAPI places + rates by placeId, and SerpApi Google Hotels.
+// Wraps another mock FETCH; every supplier URL it answers is pushed to `log`.
+export function compareFetch(inner: typeof fetch, log: string[]): typeof fetch {
+  const price = (total: number) => ({ extracted_lowest: total, extracted_after_taxes_fees: total, extracted_before_taxes_fees: total - 40 });
+  return (async (input: any, init?: any) => {
+    const url = typeof input === "string" ? input : input.url ?? String(input);
+    if (url.includes("api.liteapi.travel/v3.0/data/places")) {
+      log.push(url);
+      return Response.json({
+        data: [
+          { placeId: "ChIJ_sofitel_grand", displayName: "Sofitel Legend The Grand Amsterdam", formattedAddress: "Oudezijds Voorburgwal 197, 1012 EX Amsterdam, Netherlands", types: ["hotel"] },
+          { placeId: "ChIJ_other", displayName: "Grand Hotel Amrâth Amsterdam", formattedAddress: "Prins Hendrikkade 108, Amsterdam, Netherlands", types: ["hotel"] },
+        ],
+      });
+    }
+    if (url.includes("api.liteapi.travel/v3.0/hotels/rates") && JSON.parse(String(init?.body)).placeId) {
+      log.push(url);
+      const b = JSON.parse(String(init.body));
+      if (b.placeId !== "ChIJ_sofitel_grand") return new Response(null, { status: 204 });
+      const room = (name: string, total: number, atHotel: number, refundable: boolean) => ({
+        offerId: name,
+        offerRetailRate: { amount: total, currency: "EUR" },
+        rates: [
+          {
+            name,
+            boardName: "Room Only",
+            retailRate: { total: [{ amount: total, currency: "EUR" }], taxesAndFees: [{ included: false, amount: atHotel, currency: "EUR" }] },
+            cancellationPolicies: { refundableTag: refundable ? "RFN" : "NRFN" },
+          },
+        ],
+      });
+      return Response.json({
+        data: [
+          { hotelId: "lpNEIGHBOUR", roomTypes: [room("Cheap Room", 300, 0, false)] },
+          { hotelId: "lpGRAND", roomTypes: [room("Grand Suite", 1500, 18, true), room("Superior King", 690, 18, true)] },
+        ],
+        hotels: [
+          { id: "lpNEIGHBOUR", name: "Hotel Estherea" },
+          { id: "lpGRAND", name: "Sofitel Legend The Grand Amsterdam" },
+        ],
+      });
+    }
+    if (url.startsWith("https://serpapi.com/search.json")) {
+      log.push(url);
+      const p = new URL(url).searchParams;
+      if (p.get("api_key") !== "serp-test") return Response.json({ error: "Invalid API key." }, { status: 401 });
+      if (!p.get("property_token")) {
+        return Response.json({
+          properties: [
+            { name: "Grand Hotel Amrâth Amsterdam", property_token: "tok_amrath" },
+            { name: "Sofitel Legend The Grand Amsterdam", property_token: "tok_grand" },
+          ],
+        });
+      }
+      return Response.json({
+        name: "Sofitel Legend The Grand Amsterdam",
+        featured_prices: [{ source: "Sofitel Legend The Grand Amsterdam", official: true, link: "https://www.google.com/travel/clk?official", total_rate: price(790) }],
+        prices: [
+          { source: "Booking.com", link: "https://www.google.com/travel/clk?booking", total_rate: price(812) },
+          { source: "Expedia.com", link: "https://www.google.com/travel/clk?expedia", total_rate: price(805) },
+          { source: "Sofitel Legend The Grand Amsterdam", official: true, link: "https://www.google.com/travel/clk?official2", total_rate: price(830) },
+        ],
+      });
+    }
+    return inner(input, init);
+  }) as typeof fetch;
 }

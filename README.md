@@ -6,5 +6,5 @@ Static site for elitinerary.com, served by GitHub Pages from the `main` branch.
 - `privacy.html`: privacy notice
 - `planner.html`: members-only trip planner (talks to the API in `planner-api/`)
 - `planner-api/`: Cloudflare Worker with the trip planner agent; see its README to deploy
-- `assets/`: logo, favicon and hero image
+- `assets/`: logo, favicon, hero image, and the live savings calculator (`savings-calculator.js` / `.css`)
 - `CNAME`: custom domain for GitHub Pages
