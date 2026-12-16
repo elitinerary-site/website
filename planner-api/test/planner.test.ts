@@ -204,3 +204,27 @@ test("portal login needs a member session", async () => {
   assert.equal(res.status, 401);
   assert.equal(calls.sso.length, 0);
 });
+
+test("sign-in codes go through Brevo when a key is set, and fall back to the script if Brevo fails", async () => {
+  const calls = newCalls();
+  const env = { ...makeEnv(script, calls), BREVO_API_KEY: "brevo-test" };
+  const token = await signIn(env, calls, "rick@example.com");
+  assert.ok(token);
+  assert.equal(calls.brevo.length, 1);
+  const b = calls.brevo[0].body;
+  assert.equal(b.sender.email, "members@elitinerary.com");
+  assert.equal(b.sender.name, "Elitinerary");
+  assert.deepEqual(b.to, [{ email: "rick@example.com" }]);
+  assert.ok(!calls.members.some((m: any) => m.action === "sendCode"), "script not used");
+
+  // Non-members get nothing from either.
+  await worker.fetch(post("/auth/start", { email: "stranger@example.com" }), env);
+  assert.equal(calls.brevo.length, 1);
+
+  // Wrong Brevo key: the script sends the code instead.
+  const calls2 = newCalls();
+  const env2 = { ...makeEnv(script, calls2), BREVO_API_KEY: "wrong" };
+  assert.ok(await signIn(env2, calls2, "sophie@example.com"));
+  assert.equal(calls2.brevo.length, 1);
+  assert.ok(calls2.members.some((m: any) => m.action === "sendCode"));
+});

@@ -9,6 +9,7 @@
 #   MEMBERS_URL            /exec URL of the members Apps Script (planner-api/apps-script)
 #   MEMBERS_KEY            the same long random string as the Apps Script property PLANNER_KEY
 #   SESSION_SECRET         optional, any long random string
+#   BREVO_API_KEY          optional, Brevo API key: sign-in codes then go out through Brevo
 name: Trip planner API
 
 on:
@@ -57,6 +58,7 @@ jobs:
       MEMBERS_URL: ${{ secrets.MEMBERS_URL }}
       MEMBERS_KEY: ${{ secrets.MEMBERS_KEY }}
       SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+      BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -104,7 +106,7 @@ jobs:
         if: steps.check.outputs.ready == 'true'
         run: |
           node -e '
-            const keys=["ANTHROPIC_API_KEY","LITEAPI_KEY","MEMBERS_URL","MEMBERS_KEY","SESSION_SECRET"];
+            const keys=["ANTHROPIC_API_KEY","LITEAPI_KEY","MEMBERS_URL","MEMBERS_KEY","SESSION_SECRET","BREVO_API_KEY"];
             const out={}; for (const k of keys) if (process.env[k]) out[k]=process.env[k];
             require("fs").writeFileSync(process.env.RUNNER_TEMP+"/secrets.json", JSON.stringify(out));'
           npx wrangler deploy --secrets-file "$RUNNER_TEMP/secrets.json" | tee "$RUNNER_TEMP/deploy.txt"

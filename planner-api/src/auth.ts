@@ -11,6 +11,8 @@ export interface AuthEnv {
   SESSION_SECRET?: string; // optional; derived from MEMBERS_KEY when not set
   MEMBERS_URL: string; // Apps Script web app /exec URL
   MEMBERS_KEY: string; // shared secret, same as the Apps Script property PLANNER_KEY
+  BREVO_API_KEY?: string; // optional; when set, codes are emailed through Brevo (Apps Script is the fallback)
+  MAIL_FROM?: string; // sender for Brevo, default members@elitinerary.com
   FETCH?: typeof fetch;
 }
 
@@ -92,8 +94,54 @@ export async function startSignIn(env: AuthEnv, rawEmail: unknown): Promise<{ st
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
   await env.KV.put(`code:${email}`, JSON.stringify({ hash: await sha256(code), tries: 0 }), { expirationTtl: CODE_TTL });
   await env.KV.put(`sent:${email}`, "1", { expirationTtl: RESEND_AFTER });
-  await callMembers(env, { action: "sendCode", email, code });
+  await sendCode(env, email, code);
   return generic;
+}
+
+export function codeEmail(code: string) {
+  const subject = `Your Elitinerary sign-in code: ${code}`;
+  const text =
+    `Hi,\n\nYour code to sign in to Elitinerary is:\n\n    ${code}\n\n` +
+    `It works for 10 minutes. If you didn't ask for it, you can ignore this email.\n\n` +
+    `Rick & Caroline\n--\nElitinerary is a private, non-profit initiative for friends and family. ` +
+    `Disclaimer: https://elitinerary.com/disclaimer.html`;
+  const html =
+    `<p>Hi,</p><p>Your code to sign in to Elitinerary is:</p>` +
+    `<p style="font-size:24px;font-weight:bold;letter-spacing:4px">${code}</p>` +
+    `<p>It works for 10 minutes. If you didn't ask for it, you can ignore this email.</p>` +
+    `<p>Rick &amp; Caroline<br>Elitinerary is a private, non-profit initiative for friends and family. ` +
+    `<a href="https://elitinerary.com/disclaimer.html">Disclaimer</a></p>`;
+  return { subject, text, html };
+}
+
+// Brevo first (better delivery), the Apps Script (Gmail) as fallback.
+async function sendCode(env: AuthEnv, email: string, code: string) {
+  const key = String(env.BREVO_API_KEY ?? "").trim();
+  if (key) {
+    try {
+      const from = String(env.MAIL_FROM || "members@elitinerary.com").trim();
+      const m = codeEmail(code);
+      const f = env.FETCH ?? fetch.bind(globalThis);
+      const res = await f("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json", "api-key": key },
+        body: JSON.stringify({
+          sender: { name: "Elitinerary", email: from },
+          replyTo: { email: from, name: "Elitinerary" },
+          to: [{ email }],
+          subject: m.subject,
+          textContent: m.text,
+          htmlContent: m.html,
+          tags: ["sign-in-code"],
+        }),
+      });
+      if (res.ok) return;
+      console.error("brevo send failed", res.status, (await res.text()).slice(0, 200));
+    } catch (e) {
+      console.error("brevo send failed", e);
+    }
+  }
+  await callMembers(env, { action: "sendCode", email, code });
 }
 
 // Step 2: email + code in, session token out.
