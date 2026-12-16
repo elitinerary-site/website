@@ -8,7 +8,7 @@
 // Streams newline-delimited JSON events back:
 //   {"type":"status","text":"..."} ... then {"type":"plan","plan":{...}} or {"type":"error","message":"..."}
 //
-// Secrets (wrangler secret put ...): ANTHROPIC_API_KEY, LITEAPI_KEY, SESSION_SECRET, MEMBERS_URL, MEMBERS_KEY
+// Secrets: ANTHROPIC_API_KEY, LITEAPI_KEY, MEMBERS_URL, MEMBERS_KEY, optional SESSION_SECRET (set by the GitHub workflow)
 // Vars (wrangler.toml): ALLOWED_ORIGINS, MODEL, CURRENCY, DAILY_LIMIT
 // KV binding KV: sign-in codes and the per-member daily limit.
 
