@@ -104,8 +104,11 @@ export default {
         if (!(await underLimit(env, who ?? ip, !!who))) {
           return json({ error: "You've reached today's number of price checks. Try again tomorrow." }, 429, cors);
         }
-        const c = await compare(env, input);
-        return json(present(c, env.COMPARE_MEMBER_PRICE, !!who), 200, cors);
+        const trace: string[] = [];
+        const c = await compare(env, input, trace);
+        const out: Record<string, unknown> = present(c, env.COMPARE_MEMBER_PRICE, !!who);
+        if (body?.debug === true) out.trace = trace; // what each supplier returned, for troubleshooting
+        return json(out, 200, cors);
       } catch (e) {
         console.error("compare failed", e);
         return json({ error: "Live prices are unavailable right now. Please try again in a minute." }, 503, cors);

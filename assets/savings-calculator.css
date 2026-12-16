@@ -32,3 +32,9 @@
 .cmp .v.lock{font-weight:600;color:rgba(255,255,255,.75)}
 .cmp .v.lock a{color:inherit}
 @media (max-width:520px){.calc .row3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.calc .row3 label:last-child{grid-column:1/-1}}
+.calc .join{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:-8px;font-size:14px;color:var(--muted)}
+.calc .join .btn{padding:9px 16px;font-size:14px}
+.calc .join span a{color:var(--teal);font-weight:600}
+.calc .memberrow{display:grid;gap:6px;font-size:15px}
+.calc .memberrow small{font-weight:500;color:var(--muted)}
+.result .yearly:empty{display:none}

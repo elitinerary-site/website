@@ -630,10 +630,10 @@
             <div class="field"><span>€</span><input id="cBk" type="number" inputmode="decimal" min="0" step="1" value="1160"></div></label>
           <label>Hotel website price <small>booking direct</small>
             <div class="field"><span>€</span><input id="cHt" type="number" inputmode="decimal" min="0" step="1" value="1140"></div></label>
-          <label>Elitinerary member price <small>exact price after member login</small>
-            <div class="field"><span>€</span><input id="cEl" type="number" inputmode="decimal" min="0" step="1" value="1044"></div></label>
-          <label>Stays like this per year
-            <div class="field"><span>×</span><input id="cYr" type="number" inputmode="numeric" min="0" max="365" step="1" value="12"></div></label>
+          <div class="memberrow"><b>Elitinerary member price</b><small>shown in the result once you're a member</small></div>
+          <input id="cEl" type="hidden" value="1044">
+          <input id="cYr" type="hidden" value="0">
+          <p class="join" id="cJoin"><a class="btn btn-coral" href="#invite">Become a member</a><span>Already a member? <a href="login.html">Log in</a> to see your exact price.</span></p>
           <p class="hint">Until you run a live check, these are example figures for a 2-night city stay.</p>
         </form>
         <div class="result" aria-live="polite">

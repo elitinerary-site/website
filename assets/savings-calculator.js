@@ -11,20 +11,15 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const num = (id) => { const v = parseFloat($(id).value); return isFinite(v) && v > 0 ? v : 0; };
 
-  // Last live result. Cleared as soon as someone types a price by hand.
+  // Last live result. Its links go as soon as someone types a price by hand.
   let live = null;
+  // Visitors don't see the exact member price, only the saving (and a "Members" label in the bars).
+  let locked = false;
 
   // ---------- result panel ----------
   function run() {
     const bk = num('cBk'), ht = num('cHt'), yr = Math.max(0, Math.round(num('cYr')));
-    const locked = live && live.memberLocked;
-    let el = num('cEl');
-    let save, pct;
-    if (locked && live.saving) {
-      // Exact member price stays behind the login; the saving is public.
-      ({ amount: save, pct } = live.saving);
-      el = Math.min(...[bk, ht].filter((v) => v > 0)) - save;
-    }
+    const el = num('cEl');
     const opts = [['Booking.com', bk], ['Hotel website', ht], ['Elitinerary', el]].filter((o) => o[1] > 0);
     const max = Math.max(...opts.map((o) => o[1]), 1);
     const min = Math.min(...opts.map((o) => o[1]));
@@ -36,7 +31,7 @@
 
     const others = [bk, ht].filter((v) => v > 0);
     const big = $('rBig');
-    if (locked && !live.saving) {
+    if (locked && !el) {
       $('rHead').textContent = 'Member price available';
       big.textContent = '🔒'; big.classList.add('neg');
       $('rSub').textContent = 'Sign in as a member to see your price for these dates.';
@@ -50,10 +45,8 @@
       $('rYear').textContent = '';
       return links();
     }
-    if (save === undefined) {
-      const best = Math.min(...others);
-      save = best - el; pct = save / best * 100;
-    }
+    const best = Math.min(...others);
+    const save = best - el, pct = save / best * 100;
     const vs = bk > 0 && ht > 0 ? (bk <= ht ? 'Booking.com' : 'the hotel website') : '';
     if (save > 0.5) {
       $('rHead').textContent = 'You save with Elitinerary';
@@ -98,28 +91,20 @@
   // ---------- fill the fields from a live result ----------
   function apply(r) {
     live = r;
+    locked = !!r.memberLocked;
     $('cBk').value = r.booking ? Math.round(r.booking.total) : '';
     $('cHt').value = r.direct ? Math.round(r.direct.total) : '';
-    const elField = $('cEl');
-    if (r.memberLocked) {
-      elField.value = ''; elField.disabled = true; elField.placeholder = 'Members only';
-      elField.parentElement.classList.add('locked');
-    } else {
-      unlock();
-      elField.value = r.member && r.member.total ? Math.round(r.member.total) : '';
+    let el = r.member && r.member.total ? r.member.total : 0;
+    if (locked && r.saving) {
+      // The saving is public; derive the member total from it so the bars line up.
+      const others = [r.booking, r.direct].filter(Boolean).map((p) => p.total);
+      el = Math.min(...others) - r.saving.amount;
     }
-    $('cYr').value = $('cYr').value || 1;
+    $('cEl').value = el ? Math.round(el) : '';
     run();
   }
-  function unlock() {
-    const f = $('cEl'); f.disabled = false; f.placeholder = ''; f.parentElement.classList.remove('locked');
-  }
 
-  ['cBk', 'cHt', 'cEl'].forEach((id) => $(id).addEventListener('input', () => {
-    if (live && live.memberLocked) { $('cEl').value = ''; unlock(); }
-    live = null; links(); run();
-  }));
-  $('cYr').addEventListener('input', run);
+  ['cBk', 'cHt'].forEach((id) => $(id).addEventListener('input', () => { live = null; links(); run(); }));
 
   // ---------- API ----------
   async function api(path, body) {
@@ -201,6 +186,9 @@
     } catch (e) { status(e.message, true); }
     finally { btn.disabled = false; btn.textContent = 'Compare live prices'; }
   });
+
+  // Signed-in members don't need the "Become a member" prompt.
+  if (localStorage.getItem(TOKEN_KEY) && $('cJoin')) $('cJoin').hidden = true;
 
   run();
 })();
