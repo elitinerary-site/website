@@ -101,3 +101,18 @@ npm run typecheck
 npm run mock      # mock API on :8787 for trying planner.html locally (sign in as sophie@example.com;
                   # the code is printed in the terminal)
 ```
+
+## Sign in with Google or Microsoft
+
+`login.html` shows "Continue with Google" and "Continue with Microsoft" when the Worker has the keys
+(`GET /auth/providers`). The Worker swaps the provider's code for an ID token, takes the verified email,
+checks it against the member list and hands a session token back to `login.html` in the URL fragment.
+The email code stays as the fallback. See `src/oauth.ts`.
+
+- Google Cloud > APIs & Services > Credentials > Create OAuth client ID (Web application).
+  Redirect URI: `https://elitinerary-planner.members-b9d.workers.dev/oauth/google/callback`.
+  Repository secrets `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
+- Azure portal > App registrations > New registration, "Accounts in any organizational directory and personal
+  Microsoft accounts", Web redirect URI `https://elitinerary-planner.members-b9d.workers.dev/oauth/microsoft/callback`.
+  Certificates & secrets > New client secret. Repository secrets `MS_CLIENT_ID` (Application ID), `MS_CLIENT_SECRET`.
+  Work accounts are accepted only with the optional `xms_edov` claim (Token configuration > Add optional claim).

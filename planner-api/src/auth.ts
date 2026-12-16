@@ -135,12 +135,16 @@ export async function verifySignIn(env: AuthEnv, rawEmail: unknown, rawCode: unk
   }
   await env.KV.delete(`code:${email}`);
   if (!(await acceptedMembers(env, true)).has(email)) return wrong;
+  return { status: 200, body: { ok: true, token: await issueSessionToken(env, email), email } };
+}
+
+// A signed session token for a member (also used by Google and Microsoft sign-in, see src/oauth.ts).
+export async function issueSessionToken(env: AuthEnv, email: string): Promise<string> {
   const exp = Math.floor(Date.now() / 1000) + SESSION_DAYS * 86400;
-  const payload = b64url(new TextEncoder().encode(JSON.stringify({ e: email, exp })));
+  const payload = b64url(new TextEncoder().encode(JSON.stringify({ e: normEmail(email), exp })));
   const secret = sessionSecret(env);
   if (!secret) throw new Error("no session secret configured");
-  const token = `${payload}.${await hmac(secret, payload)}`;
-  return { status: 200, body: { ok: true, token, email } };
+  return `${payload}.${await hmac(secret, payload)}`;
 }
 
 // For /plan: returns the member's email, or null if the token is invalid, expired, or they're no longer a member.

@@ -164,6 +164,8 @@ export interface Calls {
   members: any[];
   codes: { email: string; code: string }[];
   sso: any[];
+  idClaims?: any; // what the Google / Microsoft token endpoint puts in the ID token
+  oauth?: any[];
 }
 
 export function newCalls(): Calls {
@@ -197,6 +199,13 @@ export function makeEnv(scriptIn: any[], calls: Calls, members: string[] = ["sop
         if (i >= 0) members.splice(i, 1); // the sheet marks the row, so they drop off the list
         return Response.json({ ok: true });
       }
+    }
+    if (url === "https://oauth2.googleapis.com/token" || url === "https://login.microsoftonline.com/common/oauth2/v2.0/token") {
+      const form = Object.fromEntries(new URLSearchParams(String(body)));
+      (calls.oauth ??= []).push({ url, form });
+      if (form.code !== "GOOD-CODE") return Response.json({ error: "invalid_grant" }, { status: 400 });
+      const enc = (o: any) => btoa(JSON.stringify(o)).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+      return Response.json({ id_token: `${enc({ alg: "RS256" })}.${enc(calls.idClaims)}.sig`, access_token: "x" });
     }
     if (url === "https://book.elitinerary.com/v1/guest/auth/external-auth") {
       const b = JSON.parse(String(body));
