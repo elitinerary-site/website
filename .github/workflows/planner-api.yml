@@ -9,8 +9,6 @@
 #   MEMBERS_URL            /exec URL of the members Apps Script (planner-api/apps-script)
 #   MEMBERS_KEY            the same long random string as the Apps Script property PLANNER_KEY
 #   SESSION_SECRET         optional, any long random string
-#   BREVO_API_KEY          optional, Brevo API key: sign-in codes then go out through Brevo, and the
-#                          deploy registers a Brevo webhook so bounced addresses are flagged automatically
 #   SERPAPI_KEY            optional, serpapi.com key: Booking.com and hotel-website prices in the savings calculator
 name: Trip planner API
 
@@ -60,7 +58,6 @@ jobs:
       MEMBERS_URL: ${{ secrets.MEMBERS_URL }}
       MEMBERS_KEY: ${{ secrets.MEMBERS_KEY }}
       SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
-      BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
       SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
     steps:
       - uses: actions/checkout@v4
@@ -109,7 +106,7 @@ jobs:
         if: steps.check.outputs.ready == 'true'
         run: |
           node -e '
-            const keys=["ANTHROPIC_API_KEY","LITEAPI_KEY","MEMBERS_URL","MEMBERS_KEY","SESSION_SECRET","BREVO_API_KEY","SERPAPI_KEY"];
+            const keys=["ANTHROPIC_API_KEY","LITEAPI_KEY","MEMBERS_URL","MEMBERS_KEY","SESSION_SECRET","SERPAPI_KEY"];
             const out={}; for (const k of keys) if (process.env[k]) out[k]=process.env[k];
             require("fs").writeFileSync(process.env.RUNNER_TEMP+"/secrets.json", JSON.stringify(out));'
           npx wrangler deploy --secrets-file "$RUNNER_TEMP/secrets.json" | tee "$RUNNER_TEMP/deploy.txt"
@@ -126,33 +123,6 @@ jobs:
             sleep 10
           done
           echo "::error::$PLANNER_URL/health did not answer"; exit 1
-
-      - name: Register the Brevo bounce webhook
-        if: steps.check.outputs.ready == 'true' && env.BREVO_API_KEY != ''
-        run: |
-          node -e '
-            const crypto = require("crypto");
-            const key = process.env.BREVO_API_KEY.trim();
-            const token = crypto.createHmac("sha256", process.env.MEMBERS_KEY.trim()).update("brevo-webhook").digest("hex").slice(0, 32);
-            const url = process.env.PLANNER_URL + "/brevo/events?token=" + token;
-            const events = ["hardBounce", "invalid", "blocked", "spam"];
-            const api = (path, init = {}) => fetch("https://api.brevo.com/v3" + path, {
-              ...init, headers: { "api-key": key, accept: "application/json", "content-type": "application/json" } });
-            (async () => {
-              const list = await api("/webhooks?type=transactional");
-              const listed = await list.json().catch(() => ({}));
-              // Brevo answers 400 document_not_found when the account has no webhooks yet.
-              if (!list.ok && listed.code !== "document_not_found")
-                throw new Error("listing webhooks: " + list.status + " " + JSON.stringify(listed).slice(0, 200));
-              const hooks = listed.webhooks ?? [];
-              const ours = hooks.find((h) => String(h.url).includes("/brevo/events"));
-              const want = { url, events, description: "Elitinerary: flag bounced member addresses" };
-              const res = ours
-                ? await api("/webhooks/" + ours.id, { method: "PUT", body: JSON.stringify(want) })
-                : await api("/webhooks", { method: "POST", body: JSON.stringify({ ...want, type: "transactional" }) });
-              if (!res.ok) throw new Error("saving webhook: " + res.status + " " + (await res.text()).slice(0, 200));
-              console.log(ours ? "Brevo webhook updated" : "Brevo webhook created");
-            })().catch((e) => { console.log("::warning::Brevo bounce webhook not registered: " + e.message); });'
 
       - name: Point planner.html and login.html at the backend
         if: steps.check.outputs.ready == 'true'

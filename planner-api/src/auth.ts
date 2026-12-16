@@ -11,8 +11,6 @@ export interface AuthEnv {
   SESSION_SECRET?: string; // optional; derived from MEMBERS_KEY when not set
   MEMBERS_URL: string; // Apps Script web app /exec URL
   MEMBERS_KEY: string; // shared secret, same as the Apps Script property PLANNER_KEY
-  BREVO_API_KEY?: string; // optional; when set, codes are emailed through Brevo (Apps Script is the fallback)
-  MAIL_FROM?: string; // sender for Brevo, default members@elitinerary.com
   FETCH?: typeof fetch;
 }
 
@@ -90,10 +88,6 @@ export async function startSignIn(env: AuthEnv, rawEmail: unknown): Promise<{ st
 
   const last = await env.KV.get(`sent:${email}`);
   if (last) return generic; // one code per minute
-  if ((await env.KV.get(`bounced:${email}`)) !== null) {
-    console.log("not sending a code to a bounced address", email);
-    return generic;
-  }
 
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
   await env.KV.put(`code:${email}`, JSON.stringify({ hash: await sha256(code), tries: 0 }), { expirationTtl: CODE_TTL });
@@ -118,33 +112,8 @@ export function codeEmail(code: string) {
   return { subject, text, html };
 }
 
-// Brevo first (better delivery), the Apps Script (Gmail) as fallback.
+// Codes go out from members@elitinerary.com through the Apps Script (Gmail).
 async function sendCode(env: AuthEnv, email: string, code: string) {
-  const key = String(env.BREVO_API_KEY ?? "").trim();
-  if (key) {
-    try {
-      const from = String(env.MAIL_FROM || "members@elitinerary.com").trim();
-      const m = codeEmail(code);
-      const f = env.FETCH ?? fetch.bind(globalThis);
-      const res = await f("https://api.brevo.com/v3/smtp/email", {
-        method: "POST",
-        headers: { "content-type": "application/json", accept: "application/json", "api-key": key },
-        body: JSON.stringify({
-          sender: { name: "Elitinerary", email: from },
-          replyTo: { email: from, name: "Elitinerary" },
-          to: [{ email }],
-          subject: m.subject,
-          textContent: m.text,
-          htmlContent: m.html,
-          tags: ["sign-in-code"],
-        }),
-      });
-      if (res.ok) return;
-      console.error("brevo send failed", res.status, (await res.text()).slice(0, 200));
-    } catch (e) {
-      console.error("brevo send failed", e);
-    }
-  }
   await callMembers(env, { action: "sendCode", email, code });
 }
 
