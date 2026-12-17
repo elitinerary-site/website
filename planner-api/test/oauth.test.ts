@@ -51,7 +51,7 @@ test("a member signs in with Google and lands back on the login page with a sess
   const s = await start(env, "google");
   assert.equal(s.loc.origin + s.loc.pathname, "https://accounts.google.com/o/oauth2/v2/auth");
   assert.equal(s.loc.searchParams.get("client_id"), "g-id");
-  assert.equal(s.loc.searchParams.get("redirect_uri"), `${W}/oauth/google/callback`);
+  assert.equal(s.loc.searchParams.get("redirect_uri"), "https://elitinerary.com/oauth/google/");
   calls.idClaims = { iss: "https://accounts.google.com", aud: "g-id", exp: Date.now() / 1000 + 300, nonce: s.nonce, email: "Sophie@Example.com", email_verified: true };
   const back = await callback(env, "google", s.state, s.cookie);
   assert.equal(back.get("next"), "planner.html");

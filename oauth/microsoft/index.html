@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signing in · Elitinerary</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<!-- Same API as the planner (the Cloudflare Worker in planner-api/); the workflow keeps it in step. -->
+<meta name="planner-api" content="https://elitinerary-planner.members-b9d.workers.dev">
+<script>
+// Microsoft sends members back here (so its sign-in screen shows elitinerary.com).
+// Hand the code and state on to the Worker, which checks them and signs the member in.
+(function () {
+  var api = document.querySelector('meta[name="planner-api"]').content.replace(/\/$/, '');
+  location.replace(api + '/oauth/microsoft/callback' + location.search);
+})();
+</script>
+<style>body{font:16px system-ui,sans-serif;color:#0B1F2A;background:#F7F4EE;display:grid;place-items:center;min-height:100vh;margin:0}</style>
+</head>
+<body><p>Signing you in…</p></body>
+</html>

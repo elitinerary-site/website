@@ -9,7 +9,8 @@
 // Secrets (each provider is on only when both are set):
 //   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET   Google Cloud > APIs & Services > Credentials > OAuth client (Web)
 //   MS_CLIENT_ID, MS_CLIENT_SECRET           Azure > App registrations (personal and work accounts)
-// Redirect URI to register: <worker address>/oauth/google/callback and /oauth/microsoft/callback.
+// Redirect URI to register: https://elitinerary.com/oauth/google/ and https://elitinerary.com/oauth/microsoft/
+// (those pages forward to <worker address>/oauth/{p}/callback).
 
 import { acceptedMembers, issueSessionToken, normEmail, type AuthEnv } from "./auth.ts";
 
@@ -72,8 +73,12 @@ function cleanTo(v: string | null) {
   return v && v.startsWith("https://book.elitinerary.com/") ? v.slice(0, 1000) : "";
 }
 
+function siteBase(env: OAuthEnv) {
+  return String(env.SITE_URL || "https://elitinerary.com").replace(/\/$/, "");
+}
+
 function siteLogin(env: OAuthEnv, hash: Record<string, string>) {
-  const base = String(env.SITE_URL || "https://elitinerary.com").replace(/\/$/, "");
+  const base = siteBase(env);
   const h = new URLSearchParams(Object.entries(hash).filter(([, v]) => v)).toString();
   return `${base}/login.html#${h}`;
 }
@@ -92,7 +97,9 @@ export async function handleOAuth(request: Request, env: OAuthEnv): Promise<Resp
   if (!m || request.method !== "GET") return null;
   const p = m[1] as Provider;
   const cfg = PROVIDERS[p];
-  const redirectUri = `${url.origin}/oauth/${p}/callback`;
+  // The provider sends people back to a small page on our own site, which hands the code on to
+  // /oauth/{p}/callback here. That way Google and Microsoft show elitinerary.com, not workers.dev.
+  const redirectUri = `${siteBase(env)}/oauth/${p}/`;
   if (!providers(env)[p]) return redirect(siteLogin(env, { error: "unavailable" }));
 
   if (m[2] === "start") {
